@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CaffeinO'Clock - Gen-Z Soft Pop & Neo-Brutalism Study Optimizer</title>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"Space Grotesk"', 'monospace'],
+          },
+          colors: {
+            butter: {
+              100: '#FEF9C3',
+              200: '#FEF08A',
+              300: '#FDE047',
+              400: '#FACC15',
+              500: '#EAB308',
+            },
+            mint: {
+              100: '#DCFCE7',
+              200: '#BBF7D0',
+              300: '#86EFAC',
+              400: '#4ADE80',
+              500: '#22C55E',
+            },
+            lavender: {
+              100: '#F3E8FF',
+              200: '#E9D5FF',
+              300: '#D8B4FE',
+              400: '#C084FC',
+              500: '#A855F7',
+            },
+            skyPop: {
+              100: '#E0F2FE',
+              200: '#BAE6FD',
+              300: '#7DD3FC',
+              400: '#38BDF8',
+              500: '#0EA5E9',
+            },
+            peachPop: {
+              100: '#FFEDD5',
+              200: '#FED7AA',
+              300: '#FDBA74',
+              400: '#FB923C',
+              500: '#F97316',
+            },
+            charcoal: {
+              900: '#18181B',
+              800: '#27272A',
+              700: '#3F3F46',
+              600: '#52525B',
+            }
+          },
+          boxShadow: {
+            'neo-sm': '2px 2px 0px 0px #18181B',
+            'neo': '3px 3px 0px 0px #18181B',
+            'neo-md': '4px 4px 0px 0px #18181B',
+            'neo-lg': '6px 6px 0px 0px #18181B',
+            'neo-xl': '8px 8px 0px 0px #18181B',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FAF8F5;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #18181B;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3F3F46;
+    }
+
+    /* Soft Pop Dot-Grid Background Texture */
+    .bg-dot-grid {
+      background-color: #FAF8F5;
+      background-image: radial-gradient(#d4d4d8 1.5px, transparent 1.5px);
+      background-size: 22px 22px;
+    }
+
+    /* Neo-Brutalist Bento Card Utility */
+    .bento-card {
+      background-color: #FFFFFF;
+      border: 2.5px solid #18181B;
+      border-radius: 1.5rem; /* rounded-3xl */
+      box-shadow: 4px 4px 0px 0px #18181B;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .bento-card:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 6px 6px 0px 0px #18181B;
+    }
+
+    /* Tactile Neo-Brutalist Button Utility */
+    .neo-btn {
+      border: 2px solid #18181B;
+      box-shadow: 3px 3px 0px 0px #18181B;
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .neo-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px 0px #18181B;
+    }
+    .neo-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0px 0px 0px 0px #18181B;
+    }
+
+    /* Timer Ring Circle Smooth Transition */
+    .timer-ring-circle {
+      transition: stroke-dashoffset 0.85s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.4s ease;
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      background: rgba(24, 24, 27, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+
+<body class="bg-dot-grid text-charcoal-900 min-h-screen font-sans antialiased selection:bg-butter-300 selection:text-charcoal-900 pb-20">
+
+  <!-- ================= TOP NAVIGATION / STATUS BAR ================= -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b-2 border-charcoal-900">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Brand & Tagline -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-butter-300 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-extrabold text-lg">
+          ☕
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-black text-xl tracking-tight text-charcoal-900">CaffeinO'Clock</span>
+            <span class="hidden md:inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-butter-200 text-charcoal-900 border-2 border-charcoal-900 shadow-neo-sm">Soft Pop ✨</span>
+          </div>
+          <p class="hidden sm:block text-[11px] text-charcoal-600 font-semibold">Track caffeine intake. Master your study focus.</p>
+        </div>
+      </div>
+
+      <!-- Live Indicators & Quick Stats Pill -->
+      <div class="flex items-center gap-3">
+        <!-- Live Clock & Date -->
+        <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-skyPop-100 border-2 border-charcoal-900 shadow-neo-sm text-xs text-charcoal-900 font-bold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="top-date-time" class="font-mono text-charcoal-900">--:-- --</span>
+        </div>
+
+        <!-- Quick Summary Badge in Header -->
+        <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-mint-200 border-2 border-charcoal-900 shadow-neo-sm">
+          <span class="text-xs text-charcoal-900 font-extrabold">Today:</span>
+          <span id="nav-caffeine-summary" class="font-mono font-black text-xs text-charcoal-900">0 mg</span>
+        </div>
+
+        <!-- Global Reset Button -->
+        <button
+          id="global-reset-btn"
+          type="button"
+          class="neo-btn text-xs text-charcoal-900 bg-rose-100 hover:bg-rose-200 p-2 rounded-xl transition-all"
+          title="Reset Today's Session"
+        >
+          <svg class="w-4 h-4 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+    <!-- ================= CAFFEINE KICK-IN COUNTDOWN BANNER (ABSORPTION PHASE) ================= -->
+    <div id="kickin-banner" class="relative bento-card bg-butter-100 border-2 border-charcoal-900 rounded-3xl p-5 shadow-neo-md transition-all">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div id="kickin-icon-container" class="w-12 h-12 rounded-2xl bg-white border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 flex-shrink-0 text-xl font-black">
+            ⚡
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="kickin-status-badge" class="px-3 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-butter-300 text-charcoal-900 border-2 border-charcoal-900 shadow-neo-sm">
+                Warm-up Phase
+              </span>
+              <span class="text-xs text-charcoal-700 font-mono font-bold" id="kickin-timer-display">24:59</span>
+            </div>
+            <p id="kickin-message" class="text-sm font-bold text-charcoal-900 mt-1">
+              Warm-up Phase: Caffeine reaching peak plasma concentration in <span id="kickin-text-countdown" class="font-mono text-charcoal-900 underline decoration-amber-500 decoration-2 font-black">25:00</span> — organize notes now!
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 self-end sm:self-center">
+          <button
+            id="kickin-retrigger-btn"
+            type="button"
+            class="neo-btn px-4 py-1.5 rounded-full text-xs font-black bg-white hover:bg-butter-200 text-charcoal-900 transition-all flex items-center gap-1.5"
+            title="Restart 25m kick-in countdown"
+          >
+            <svg class="w-3.5 h-3.5 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+            <span>Restart 25m</span>
+          </button>
+          <button
+            id="kickin-dismiss-btn"
+            type="button"
+            class="w-8 h-8 rounded-full border-2 border-charcoal-900 bg-white hover:bg-rose-100 flex items-center justify-center text-charcoal-900 font-bold shadow-neo-sm transition-all"
+            title="Dismiss banner"
+          >
+            ×
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Linear Countdown Progress Bar -->
+      <div class="w-full bg-white border-2 border-charcoal-900 rounded-full h-3 mt-4 overflow-hidden p-0.5 shadow-inner">
+        <div id="kickin-progress-bar" class="h-full bg-amber-400 rounded-full transition-all duration-1000 border border-charcoal-900" style="width: 100%;"></div>
+      </div>
+    </div>
+
+
+    <!-- ================= BENTO GRID ROW 1: SUMMARY & PHARMACOKINETICS + FOCUS SESSION ================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- BENTO CARD 1: Header & Daily Summary + Pharmacokinetics Chart (8 cols) -->
+      <section class="lg:col-span-7 xl:col-span-8 bento-card p-6 sm:p-7 flex flex-col justify-between space-y-6">
+        
+        <!-- Header & Daily Summary Card -->
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b-2 border-zinc-200">
+            <div>
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold bg-butter-200 text-charcoal-900 border-2 border-charcoal-900 shadow-neo-sm mb-2">
+                <span>⚡ Metabolism & Study Optimizer</span>
+              </div>
+              <h1 class="text-3xl sm:text-4xl font-black text-charcoal-900 tracking-tight">CaffeinO'Clock</h1>
+              <p class="text-xs sm:text-sm text-charcoal-600 font-semibold mt-1">Track caffeine intake. Master your study focus.</p>
+            </div>
+
+            <!-- Status Badge: Optimal Zone, High Intake, Over Limit -->
+            <div class="flex flex-col sm:items-end gap-1.5">
+              <span class="text-[11px] font-black uppercase tracking-wider text-charcoal-600">Current Status</span>
+              <div id="status-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-black shadow-neo transition-all bg-mint-200 text-charcoal-900 border-2 border-charcoal-900">
+                <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse border border-charcoal-900"></span>
+                <span id="status-text">Optimal Zone</span>
+              </div>
+              <span id="status-tip" class="text-[11px] text-charcoal-600 font-semibold">&lt;200mg: Alertness & Working Memory</span>
+            </div>
+          </div>
+
+          <!-- Counter & Safe Sleep Stat Pill Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 items-center">
+            
+            <!-- Large Counter Showing '0 mg' -->
+            <div class="bg-butter-100 border-2 border-charcoal-900 rounded-2xl p-4 flex flex-col justify-center shadow-neo">
+              <span class="text-[11px] font-black uppercase tracking-wider text-charcoal-700">Today's Caffeine Intake</span>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="caffeine-counter" class="text-4xl sm:text-5xl font-black text-charcoal-900 font-mono tracking-tight">0</span>
+                <span class="text-xl font-black text-amber-600">mg</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-charcoal-700 font-bold mt-2 pt-2 border-t border-charcoal-900/20">
+                <span>FDA Max: 400 mg</span>
+                <span id="intake-percentage-text" class="text-charcoal-900 font-mono font-black">0%</span>
+              </div>
+            </div>
+
+            <!-- Dynamic Safe Sleep Window Indicator -->
+            <div class="sm:col-span-2 bg-lavender-100 border-2 border-charcoal-900 rounded-2xl p-4 flex flex-col justify-between shadow-neo">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-black uppercase tracking-wider text-charcoal-900 flex items-center gap-1.5">
+                  <span class="text-sm">🌙</span>
+                  <span>Safe Sleep Window (&lt;50mg)</span>
+                </span>
+                <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-white text-charcoal-900 border-2 border-charcoal-900 shadow-neo-sm">5h Half-life</span>
+              </div>
+              
+              <div class="my-2">
+                <div id="safe-sleep-display" class="text-sm sm:text-base font-black text-charcoal-900 flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-charcoal-900"></span>
+                  <span>Ready for restorative sleep now</span>
+                </div>
+                <p id="safe-sleep-sub" class="text-xs text-charcoal-700 font-medium mt-0.5">
+                  Caffeine drops below 50mg threshold required for deep REM and slow-wave brain cycles.
+                </p>
+              </div>
+
+              <!-- Mini Progress meter -->
+              <div class="w-full bg-white border-2 border-charcoal-900 rounded-full h-3 overflow-hidden p-0.5 shadow-inner">
+                <div id="caffeine-meter-fill" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Pharmacokinetics Chart (Chart.js) -->
+        <div class="bg-white border-2 border-charcoal-900 rounded-2xl p-4 space-y-2 shadow-neo">
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-black text-charcoal-900">12-Hour Plasma Concentration & Decay Curve</span>
+              <span class="text-[10px] text-charcoal-900 font-mono font-bold bg-butter-200 border border-charcoal-900 px-2 py-0.5 rounded-md">C(t) = C₀ · 0.5^(t/5)</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-bold text-charcoal-700">
+              <span class="flex items-center gap-1"><span class="w-3 h-1.5 bg-amber-500 rounded border border-charcoal-900"></span> Active mg</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-1.5 bg-emerald-500 rounded border border-charcoal-900"></span> 50mg Sleep Cap</span>
+            </div>
+          </div>
+
+          <div class="relative h-44 sm:h-48 w-full">
+            <canvas id="caffeineChart"></canvas>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- BENTO CARD 2: Study Focus Timer ('Focus Session') & Active Task Pinning (4/5 cols) -->
+      <section class="lg:col-span-5 xl:col-span-4 bento-card p-6 sm:p-7 flex flex-col justify-between space-y-5">
+        
+        <!-- Card Header -->
+        <div class="flex items-center justify-between pb-4 border-b-2 border-zinc-200">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-lavender-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-black">
+              ⏱️
+            </div>
+            <div>
+              <h2 class="text-xl font-black text-charcoal-900 tracking-tight">Focus Session</h2>
+              <p class="text-xs text-charcoal-600 font-semibold">Pomodoro 25:00 study sprint</p>
+            </div>
+          </div>
+
+          <!-- Timer Session Status Badge -->
+          <div class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white border-2 border-charcoal-900 shadow-neo-sm text-charcoal-900">
+            <span id="timer-dot" class="w-2 h-2 rounded-full bg-zinc-400 border border-charcoal-900"></span>
+            <span id="timer-state-label">Ready</span>
+          </div>
+        </div>
+
+        <!-- Active Task Pinned Slot inside Focus Card -->
+        <div id="focus-task-container" class="bg-lavender-100 border-2 border-charcoal-900 rounded-2xl p-3.5 shadow-neo transition-all">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-black text-charcoal-900 flex items-center gap-1.5">
+              <span>🎯</span>
+              <span>Current Sprint Objective</span>
+            </span>
+            <button id="unpin-task-btn" type="button" class="hidden text-[11px] font-bold text-charcoal-700 hover:text-charcoal-900 underline">Unpin</button>
+          </div>
+          <div id="focus-task-content" class="text-sm font-bold text-charcoal-900 mt-1.5 break-words">
+            No task pinned. Click 'Pin' on any task below to anchor your focus!
+          </div>
+        </div>
+
+        <!-- Circular Countdown Timer Display -->
+        <div class="flex flex-col items-center justify-center py-2">
+          <div class="relative w-48 h-48 sm:w-52 sm:h-52 flex items-center justify-center">
+            
+            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 200 200">
+              <!-- Background track -->
+              <circle cx="100" cy="100" r="86" stroke="#E4E4E7" stroke-width="12" fill="transparent"></circle>
+              <!-- Progress Ring -->
+              <circle
+                id="timer-ring"
+                class="timer-ring-circle"
+                cx="100"
+                cy="100"
+                r="86"
+                stroke="#F59E0B"
+                stroke-width="12"
+                stroke-linecap="round"
+                fill="transparent"
+                stroke-dasharray="540.35"
+                stroke-dashoffset="0"
+              ></circle>
+            </svg>
+
+            <!-- Digital Numbers in Center -->
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="timer-display" class="font-mono text-5xl sm:text-6xl font-black tracking-tight text-charcoal-900 select-none">
+                25:00
+              </span>
+              <span id="timer-subtext" class="text-xs font-black text-amber-600 uppercase tracking-widest mt-1">
+                Deep Work Block
+              </span>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Timer Controls: Start Focus, Pause, Reset (Neo-brutalist tactile pills) -->
+        <div class="flex items-center gap-2 pt-1">
+          <!-- Start Focus Button -->
+          <button
+            id="start-focus-btn"
+            type="button"
+            class="neo-btn flex-1 flex items-center justify-center gap-2 bg-butter-300 hover:bg-butter-200 text-charcoal-900 font-black px-4 py-3 rounded-full text-sm transition-all"
+          >
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            <span>Start Focus</span>
+          </button>
+
+          <!-- Pause Button -->
+          <button
+            id="pause-timer-btn"
+            type="button"
+            class="neo-btn flex-1 flex items-center justify-center gap-2 bg-white hover:bg-zinc-100 text-charcoal-900 font-extrabold px-4 py-3 rounded-full text-sm transition-all"
+          >
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+            <span>Pause</span>
+          </button>
+
+          <!-- Reset Button -->
+          <button
+            id="reset-timer-btn"
+            type="button"
+            class="neo-btn p-3 rounded-full bg-white hover:bg-zinc-100 text-charcoal-900 font-black transition-all"
+            title="Reset to 25:00"
+          >
+            <svg class="w-4 h-4 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+          </button>
+        </div>
+
+        <!-- Completed Pomodoros Counter -->
+        <div class="flex items-center justify-between text-xs text-charcoal-700 font-bold pt-2 border-t-2 border-zinc-200">
+          <span class="flex items-center gap-1.5">
+            <span class="text-amber-500">⭐</span>
+            <span>Sessions Today:</span>
+          </span>
+          <span id="sessions-completed-badge" class="font-mono font-black text-charcoal-900 bg-mint-200 border-2 border-charcoal-900 px-3 py-0.5 rounded-full shadow-neo-sm">
+            0 completed
+          </span>
+        </div>
+
+      </section>
+
+    </div>
+
+
+    <!-- ================= BENTO GRID ROW 2: QUICK LOG DRINKS & TIMELINE + STUDY TASKS ================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- BENTO CARD 3: Quick Log Buttons ('Log Your Drink') & Timeline (7 cols) -->
+      <section class="lg:col-span-7 bento-card p-6 sm:p-7 space-y-5">
+        
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b-2 border-zinc-200">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-peachPop-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-black text-lg">
+              🧋
+            </div>
+            <div>
+              <h2 class="text-xl font-black text-charcoal-900 tracking-tight">Log Your Drink</h2>
+              <p class="text-xs text-charcoal-600 font-semibold">Tap any beverage to add caffeine & trigger 25m kick-in alert</p>
+            </div>
+          </div>
+
+          <!-- Custom Drink Modal Trigger & Reset -->
+          <div class="flex items-center gap-2">
+            <button
+              id="open-custom-modal-btn"
+              type="button"
+              class="neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-lavender-200 hover:bg-lavender-300 text-charcoal-900 transition-all flex items-center gap-1.5"
+            >
+              <span>+</span>
+              <span>Custom Drink</span>
+            </button>
+            <button
+              id="reset-today-log-btn"
+              type="button"
+              class="neo-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-100 hover:bg-rose-200 text-charcoal-900 transition-all"
+            >
+              Reset Today's Log
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Clickable Cards Grid (Pastel Pop Neo-Brutalist cards) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          
+          <!-- Card 1: Espresso/Americano (100 mg) - Butter Yellow -->
+          <button
+            type="button"
+            data-name="Espresso / Americano"
+            data-mg="100"
+            class="drink-preset-btn text-left p-3.5 rounded-2xl bg-butter-200 hover:bg-butter-300 border-2 border-charcoal-900 shadow-neo hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all group"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-charcoal-900 bg-white border-2 border-charcoal-900 px-2 py-0.5 rounded-full font-mono shadow-neo-sm">100mg</span>
+              <span class="text-base group-hover:scale-110 transition-transform">☕</span>
+            </div>
+            <h3 class="font-black text-xs sm:text-sm text-charcoal-900 mt-2.5">Espresso / Americano</h3>
+            <p class="text-[11px] text-charcoal-700 font-semibold mt-0.5">Double shot black</p>
+          </button>
+
+          <!-- Card 2: Iced Milk Coffee (75 mg) - Peach / Orange -->
+          <button
+            type="button"
+            data-name="Iced Milk Coffee"
+            data-mg="75"
+            class="drink-preset-btn text-left p-3.5 rounded-2xl bg-peachPop-200 hover:bg-peachPop-300 border-2 border-charcoal-900 shadow-neo hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all group"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-charcoal-900 bg-white border-2 border-charcoal-900 px-2 py-0.5 rounded-full font-mono shadow-neo-sm">75mg</span>
+              <span class="text-base group-hover:scale-110 transition-transform">🧋</span>
+            </div>
+            <h3 class="font-black text-xs sm:text-sm text-charcoal-900 mt-2.5">Iced Milk Coffee</h3>
+            <p class="text-[11px] text-charcoal-700 font-semibold mt-0.5">Latte or cold brew</p>
+          </button>
+
+          <!-- Card 3: Matcha Latte (60 mg) - Mint Green -->
+          <button
+            type="button"
+            data-name="Matcha Latte"
+            data-mg="60"
+            class="drink-preset-btn text-left p-3.5 rounded-2xl bg-mint-200 hover:bg-mint-300 border-2 border-charcoal-900 shadow-neo hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all group"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-charcoal-900 bg-white border-2 border-charcoal-900 px-2 py-0.5 rounded-full font-mono shadow-neo-sm">60mg</span>
+              <span class="text-base group-hover:scale-110 transition-transform">🍵</span>
+            </div>
+            <h3 class="font-black text-xs sm:text-sm text-charcoal-900 mt-2.5">Matcha Latte</h3>
+            <p class="text-[11px] text-charcoal-700 font-semibold mt-0.5">+ L-theanine calm</p>
+          </button>
+
+          <!-- Card 4: Brewed Tea (35 mg) - Sky Blue -->
+          <button
+            type="button"
+            data-name="Brewed Tea"
+            data-mg="35"
+            class="drink-preset-btn text-left p-3.5 rounded-2xl bg-skyPop-200 hover:bg-skyPop-300 border-2 border-charcoal-900 shadow-neo hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all group"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-charcoal-900 bg-white border-2 border-charcoal-900 px-2 py-0.5 rounded-full font-mono shadow-neo-sm">35mg</span>
+              <span class="text-base group-hover:scale-110 transition-transform">🫖</span>
+            </div>
+            <h3 class="font-black text-xs sm:text-sm text-charcoal-900 mt-2.5">Brewed Tea</h3>
+            <p class="text-[11px] text-charcoal-700 font-semibold mt-0.5">Black or green infusion</p>
+          </button>
+
+        </div>
+
+        <!-- Today's Drink Timeline / Log -->
+        <div class="pt-2">
+          <div class="flex items-center justify-between text-xs text-charcoal-700 font-bold mb-2">
+            <span class="uppercase tracking-wider text-[11px]">Today's Consumption Timeline</span>
+            <span id="log-count-tag" class="text-charcoal-900 font-mono font-black bg-zinc-100 border border-charcoal-900 px-2 py-0.5 rounded-full">0 drinks logged</span>
+          </div>
+
+          <div id="drinks-log-container" class="space-y-2 max-h-44 overflow-y-auto pr-1">
+            <!-- Dynamic Drink Log Items -->
+            <div class="text-center py-6 text-xs text-charcoal-600 font-semibold bg-[#FAF8F5] rounded-2xl border-2 border-dashed border-zinc-300">
+              No drinks logged yet today. Click a card above to record your first beverage!
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- BENTO CARD 4: Integrated Study To-Do List & Active Task Pinning (5 cols) -->
+      <section class="lg:col-span-5 bento-card p-6 sm:p-7 space-y-4 flex flex-col justify-between">
+        
+        <div>
+          <div class="flex items-center justify-between pb-3.5 border-b-2 border-zinc-200">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-mint-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-black text-lg">
+                📋
+              </div>
+              <div>
+                <h2 class="text-xl font-black text-charcoal-900 tracking-tight">Today's Study Tasks</h2>
+                <p class="text-xs text-charcoal-600 font-semibold">Pin a task to display inside your Focus Pomodoro</p>
+              </div>
+            </div>
+
+            <!-- Task Count Pill -->
+            <span id="task-completion-badge" class="font-mono text-xs font-black text-charcoal-900 bg-mint-200 px-3 py-1 rounded-full border-2 border-charcoal-900 shadow-neo-sm">
+              0 / 0 Done
+            </span>
+          </div>
+
+          <!-- Task Progress Bar -->
+          <div class="mt-3 w-full bg-white border-2 border-charcoal-900 rounded-full h-3 overflow-hidden p-0.5 shadow-inner">
+            <div id="task-progress-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+
+          <!-- Add Task Input Form -->
+          <form id="add-task-form" class="mt-4 flex gap-2">
+            <input
+              id="new-task-input"
+              type="text"
+              placeholder="e.g. Solve 5 Calculus problems, Review Chapter 3..."
+              class="flex-1 bg-[#FAF8F5] border-2 border-charcoal-900 rounded-2xl px-3.5 py-2 text-xs font-semibold text-charcoal-900 placeholder-charcoal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all shadow-neo-sm"
+            />
+            <button
+              type="submit"
+              class="neo-btn px-4 py-2 bg-mint-300 hover:bg-mint-400 text-charcoal-900 font-black text-xs rounded-full transition-all"
+            >
+              Add
+            </button>
+          </form>
+
+          <!-- Task List Container -->
+          <div id="task-list" class="mt-3.5 space-y-2 max-h-56 overflow-y-auto pr-1">
+            <!-- Dynamic Tasks rendered here -->
+          </div>
+        </div>
+
+        <p class="text-[11px] text-charcoal-600 font-bold pt-2 border-t-2 border-zinc-200 flex items-center gap-1.5">
+          <span class="text-amber-500 font-black">💡</span>
+          <span>Click the <b>Pin</b> icon to anchor that task directly to your Pomodoro clock.</span>
+        </p>
+
+      </section>
+
+    </div>
+
+
+    <!-- ================= BENTO GRID ROW 3: MUSIC HUB, HYDRATION, & BRAIN-DUMP ================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- BENTO CARD 5: Embedded Study Music Hub (Spotify / Lo-Fi Player & Brown Noise) (6 cols) -->
+      <section class="lg:col-span-6 bento-card p-6 sm:p-7 space-y-4">
+        
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b-2 border-zinc-200">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-skyPop-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-black text-lg">
+              🎧
+            </div>
+            <div>
+              <h2 class="text-xl font-black text-charcoal-900 tracking-tight">Study Soundtracks</h2>
+              <p class="text-xs text-charcoal-600 font-semibold">Lo-Fi, Classical, Cafe Jazz, or Custom Spotify Embed</p>
+            </div>
+          </div>
+
+          <!-- Offline Brown Noise Quick Toggle -->
+          <div class="flex items-center gap-2 bg-[#FAF8F5] border-2 border-charcoal-900 px-3 py-1.5 rounded-full shadow-neo-sm">
+            <span class="text-[11px] font-black text-charcoal-900">Brown Noise:</span>
+            <button
+              id="brown-noise-toggle-btn"
+              type="button"
+              class="neo-btn px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white text-charcoal-900 transition-all flex items-center gap-1"
+            >
+              <span id="noise-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+              <span id="noise-btn-text">OFF</span>
+            </button>
+            <input
+              id="noise-volume-slider"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value="0.3"
+              class="w-14 accent-amber-500 h-1.5 bg-zinc-300 rounded-lg cursor-pointer"
+              title="Brown noise volume"
+            />
+          </div>
+        </div>
+
+        <!-- Preset Switcher Tabs -->
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button
+            type="button"
+            data-preset="lofi"
+            class="music-tab-btn active neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-butter-300 text-charcoal-900 transition-all"
+          >
+            ☕ Lo-Fi Beats
+          </button>
+          <button
+            type="button"
+            data-preset="classical"
+            class="music-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white text-charcoal-900 hover:bg-zinc-100 transition-all"
+          >
+            🎻 Classical Focus
+          </button>
+          <button
+            type="button"
+            data-preset="jazz"
+            class="music-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white text-charcoal-900 hover:bg-zinc-100 transition-all"
+          >
+            🎷 Cafe Jazz
+          </button>
+        </div>
+
+        <!-- Embedded Spotify Player Iframe Container (Light theme without &theme=0) -->
+        <div class="w-full rounded-2xl overflow-hidden border-2 border-charcoal-900 shadow-neo">
+          <iframe
+            id="spotify-embed-frame"
+            style="border-radius:14px"
+            src="https://open.spotify.com/embed/playlist/37i9dQZF1DXdLEN7aqioXM?utm_source=generator"
+            width="100%"
+            height="152"
+            frameBorder="0"
+            allowfullscreen=""
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy"
+          ></iframe>
+        </div>
+
+        <!-- Custom Spotify URL Input Box -->
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-black text-charcoal-700 flex items-center justify-between">
+            <span>Paste any custom Spotify Playlist / Track URL:</span>
+            <span class="text-[10px] text-amber-700 font-extrabold">Auto-embeds instantly</span>
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="custom-spotify-input"
+              type="text"
+              placeholder="https://open.spotify.com/playlist/..."
+              class="flex-1 bg-[#FAF8F5] border-2 border-charcoal-900 rounded-2xl px-3 py-1.5 text-xs font-semibold text-charcoal-900 placeholder-charcoal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all shadow-neo-sm"
+            />
+            <button
+              id="load-custom-music-btn"
+              type="button"
+              class="neo-btn px-4 py-1.5 bg-butter-300 hover:bg-butter-200 text-charcoal-900 rounded-full text-xs font-black transition-all"
+            >
+              Load
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- BENTO CARD 6 & 7: Hydration Balance + Brain-Dump Scratchpad (6 cols) -->
+      <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+
+        <!-- Widget 6: Hydration Balance Tracker -->
+        <section class="bento-card p-6 flex flex-col justify-between space-y-4 bg-skyPop-100/50">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b-2 border-zinc-200">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-skyPop-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-black">
+                  💧
+                </div>
+                <h3 class="text-base font-black text-charcoal-900 tracking-tight">Hydration</h3>
+              </div>
+              <button id="reset-water-btn" type="button" class="text-xs font-bold text-charcoal-600 hover:text-charcoal-900 underline">Reset</button>
+            </div>
+
+            <!-- Current Water Display -->
+            <div class="mt-4">
+              <div class="flex items-baseline gap-1.5">
+                <span id="water-counter" class="text-4xl font-black text-charcoal-900 font-mono">0</span>
+                <span class="text-sm font-black text-sky-600">ml</span>
+              </div>
+              
+              <!-- Recommendation ratio -->
+              <div class="mt-2 text-xs text-charcoal-700 font-bold space-y-1">
+                <div class="flex justify-between">
+                  <span>Recommended:</span>
+                  <span id="water-target-display" class="font-black text-charcoal-900 font-mono">1,500 ml</span>
+                </div>
+                <div class="w-full bg-white border-2 border-charcoal-900 rounded-full h-3 overflow-hidden p-0.5 shadow-inner">
+                  <div id="water-progress-fill" class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Add Water Action -->
+          <div class="space-y-2">
+            <button
+              id="add-water-btn"
+              type="button"
+              class="neo-btn w-full py-2.5 bg-skyPop-200 hover:bg-skyPop-300 text-charcoal-900 font-black text-xs rounded-full transition-all flex items-center justify-center gap-1.5"
+            >
+              <span>+250 ml Water</span>
+            </button>
+            <p class="text-[10px] text-charcoal-600 font-semibold text-center">
+              1 glass per 100mg caffeine counters diuretic effect.
+            </p>
+          </div>
+        </section>
+
+        <!-- Widget 7: Quick Brain-Dump Scratchpad -->
+        <section class="bento-card p-6 flex flex-col justify-between space-y-3 bg-lavender-100/40">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b-2 border-zinc-200">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-lavender-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-black">
+                  📝
+                </div>
+                <h3 class="text-base font-black text-charcoal-900 tracking-tight">Brain Dump</h3>
+              </div>
+              <span id="scratchpad-saved-badge" class="text-[10px] font-bold text-charcoal-600 bg-white border border-charcoal-900 px-2 py-0.5 rounded-full shadow-neo-sm">Saved</span>
+            </div>
+
+            <!-- Textarea -->
+            <div class="mt-3">
+              <textarea
+                id="scratchpad-textarea"
+                rows="4"
+                placeholder="Jot down distracting thoughts, quick formulas, or notes to stay in the zone..."
+                class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-2xl p-3 text-xs font-semibold text-charcoal-900 placeholder-charcoal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all resize-none leading-relaxed shadow-neo-sm"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex items-center gap-2 pt-1">
+            <button
+              id="copy-scratchpad-btn"
+              type="button"
+              class="neo-btn flex-1 py-1.5 rounded-full text-xs font-black bg-lavender-200 hover:bg-lavender-300 text-charcoal-900 transition-all flex items-center justify-center gap-1"
+            >
+              <svg class="w-3.5 h-3.5 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <span id="copy-btn-text">Copy Notes</span>
+            </button>
+            <button
+              id="clear-scratchpad-btn"
+              type="button"
+              class="neo-btn px-3 py-1.5 rounded-full text-xs font-black text-charcoal-900 bg-rose-100 hover:bg-rose-200 transition-all"
+            >
+              Clear
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ================= CUSTOM DRINK MODAL ================= -->
+  <div id="custom-drink-modal" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4">
+    <div class="bg-white border-3 border-charcoal-900 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-neo-xl relative space-y-5">
+      
+      <!-- Close button -->
+      <button id="close-custom-modal-btn" type="button" class="absolute top-5 right-5 w-8 h-8 rounded-full border-2 border-charcoal-900 bg-rose-100 hover:bg-rose-200 text-charcoal-900 font-black shadow-neo-sm flex items-center justify-center transition-all">
+        ×
+      </button>
+
+      <!-- Modal Header -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-butter-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-charcoal-900 font-black text-xl">
+          🍹
+        </div>
+        <div>
+          <h3 class="text-xl font-black text-charcoal-900">Log Custom Beverage</h3>
+          <p class="text-xs text-charcoal-600 font-semibold">Specify drink name and exact caffeine content</p>
+        </div>
+      </div>
+
+      <!-- Form -->
+      <form id="custom-drink-form" class="space-y-4">
+        <div>
+          <label class="text-xs font-black text-charcoal-900 block mb-1.5">Drink Name</label>
+          <input
+            id="custom-name-input"
+            type="text"
+            required
+            placeholder="e.g. Nitro Cold Brew, Energy Can, Yerba Mate"
+            class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-charcoal-900 placeholder-charcoal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-neo-sm"
+          />
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="text-xs font-black text-charcoal-900">Caffeine Amount</label>
+            <span class="text-xs font-mono font-black text-charcoal-900 bg-butter-200 border border-charcoal-900 px-2 py-0.5 rounded-full"><span id="custom-mg-display">120</span> mg</span>
+          </div>
+          <input
+            id="custom-mg-slider"
+            type="range"
+            min="10"
+            max="350"
+            step="5"
+            value="120"
+            class="w-full accent-amber-500 h-2 bg-zinc-200 rounded-lg cursor-pointer"
+          />
+          
+          <!-- Preset buttons for mg -->
+          <div class="flex gap-2 mt-2">
+            <button type="button" class="preset-mg-btn neo-btn text-xs font-black px-2.5 py-1 bg-white hover:bg-butter-100 text-charcoal-900 rounded-full" data-val="50">50mg</button>
+            <button type="button" class="preset-mg-btn neo-btn text-xs font-black px-2.5 py-1 bg-white hover:bg-butter-100 text-charcoal-900 rounded-full" data-val="100">100mg</button>
+            <button type="button" class="preset-mg-btn neo-btn text-xs font-black px-2.5 py-1 bg-white hover:bg-butter-100 text-charcoal-900 rounded-full" data-val="150">150mg</button>
+            <button type="button" class="preset-mg-btn neo-btn text-xs font-black px-2.5 py-1 bg-white hover:bg-butter-100 text-charcoal-900 rounded-full" data-val="200">200mg</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-black text-charcoal-900 block mb-1.5">Time Consumed</label>
+          <input
+            id="custom-time-input"
+            type="time"
+            class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-charcoal-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-neo-sm"
+          />
+        </div>
+
+        <div class="flex gap-3 pt-2">
+          <button
+            type="button"
+            id="cancel-custom-btn"
+            class="neo-btn flex-1 py-2.5 rounded-full text-xs font-black bg-white hover:bg-zinc-100 text-charcoal-900 transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="neo-btn flex-1 py-2.5 rounded-full text-xs font-black bg-butter-300 hover:bg-butter-200 text-charcoal-900 transition-all"
+          >
+            Add to Intake
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+
+  <!-- ================= JAVASCRIPT APPLICATION CODE ================= -->
+  <script>
+    // ==========================================
+    // LOCAL STORAGE KEYS
+    // ==========================================
+    const STORAGE_KEYS = {
+      DRINKS: 'caffeinoclock_drinks_v2',
+      TASKS: 'caffeinoclock_tasks_v2',
+      PINNED_TASK_ID: 'caffeinoclock_pinned_task_id',
+      WATER: 'caffeinoclock_water_ml',
+      SCRATCHPAD: 'caffeinoclock_scratchpad',
+      FOCUS_SESSIONS: 'caffeinoclock_focus_sessions_count',
+      KICKIN_END_TIME: 'caffeinoclock_kickin_end_time'
+    };
+
+    // ==========================================
+    // APPLICATION STATE
+    // ==========================================
+    let drinks = JSON.parse(localStorage.getItem(STORAGE_KEYS.DRINKS) || '[]');
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEYS.TASKS) || '[]');
+    let pinnedTaskId = localStorage.getItem(STORAGE_KEYS.PINNED_TASK_ID) || null;
+    let waterMl = parseInt(localStorage.getItem(STORAGE_KEYS.WATER) || '0', 10);
+    let completedSessions = parseInt(localStorage.getItem(STORAGE_KEYS.FOCUS_SESSIONS) || '0', 10);
+
+    // ==========================================
+    // AUDIO NOTIFICATION & SYNTHESIZER
+    // ==========================================
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playBellChime() {
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(523.25, now); // C5
+        osc1.frequency.exponentialRampToValueAtTime(659.25, now + 0.15); // E5
+
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(783.99, now + 0.15); // G5
+        osc2.frequency.exponentialRampToValueAtTime(1046.50, now + 0.35); // C6
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc1.start(now);
+        osc1.stop(now + 0.5);
+        osc2.start(now + 0.15);
+        osc2.stop(now + 1.3);
+      } catch (e) {
+        console.warn('Audio chime unsupported:', e);
+      }
+    }
+
+    // ==========================================
+    // BROWN NOISE GENERATOR (Web Audio API)
+    // ==========================================
+    let brownNoiseSource = null;
+    let brownGainNode = null;
+    let isBrownNoisePlaying = false;
+
+    function toggleBrownNoise() {
+      const toggleBtn = document.getElementById('brown-noise-toggle-btn');
+      const noiseDot = document.getElementById('noise-dot');
+      const noiseText = document.getElementById('noise-btn-text');
+      const volumeSlider = document.getElementById('noise-volume-slider');
+
+      if (!isBrownNoisePlaying) {
+        // Start Brown Noise
+        const ctx = getAudioContext();
+        const bufferSize = ctx.sampleRate * 2;
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let lastOut = 0.0;
+
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          output[i] = (lastOut + (0.02 * white)) / 1.02;
+          lastOut = output[i];
+          output[i] *= 3.5;
+        }
+
+        brownNoiseSource = ctx.createBufferSource();
+        brownNoiseSource.buffer = noiseBuffer;
+        brownNoiseSource.loop = true;
+
+        brownGainNode = ctx.createGain();
+        brownGainNode.gain.setValueAtTime(parseFloat(volumeSlider.value), ctx.currentTime);
+
+        brownNoiseSource.connect(brownGainNode);
+        brownGainNode.connect(ctx.destination);
+        brownNoiseSource.start(0);
+
+        isBrownNoisePlaying = true;
+        toggleBtn.className = 'neo-btn px-2.5 py-0.5 rounded-full text-[11px] font-black bg-butter-300 text-charcoal-900 transition-all flex items-center gap-1';
+        noiseDot.className = 'w-1.5 h-1.5 rounded-full bg-charcoal-900 animate-ping';
+        noiseText.textContent = 'ON';
+      } else {
+        // Stop Brown Noise
+        if (brownNoiseSource) {
+          brownNoiseSource.stop();
+          brownNoiseSource.disconnect();
+          brownNoiseSource = null;
+        }
+        isBrownNoisePlaying = false;
+        toggleBtn.className = 'neo-btn px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white text-charcoal-900 transition-all flex items-center gap-1';
+        noiseDot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-400';
+        noiseText.textContent = 'OFF';
+      }
+    }
+
+    document.getElementById('brown-noise-toggle-btn').addEventListener('click', toggleBrownNoise);
+    document.getElementById('noise-volume-slider').addEventListener('input', (e) => {
+      if (brownGainNode && isBrownNoisePlaying) {
+        brownGainNode.gain.setValueAtTime(parseFloat(e.target.value), audioCtx.currentTime);
+      }
+    });
+
+    // ==========================================
+    // TOP STATUS BAR CLOCK
+    // ==========================================
+    function updateClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      const el = document.getElementById('top-date-time');
+      if (el) el.textContent = `${dateStr} • ${timeStr}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // ==========================================
+    // CAFFEINE & PHARMACOKINETICS CALCULATIONS
+    // ==========================================
+    function getTotalCaffeine() {
+      return drinks.reduce((sum, d) => sum + (parseInt(d.mg, 10) || 0), 0);
+    }
+
+    function calculateSafeSleep(totalMg) {
+      if (totalMg <= 50) {
+        return {
+          headline: 'Ready for restorative sleep now',
+          details: 'Active caffeine is below 50mg threshold required for deep slow-wave sleep cycles.'
+        };
+      }
+      const hoursTo50 = 5 * (Math.log(totalMg / 50) / Math.LN2);
+      const sleepDate = new Date(Date.now() + hoursTo50 * 3600 * 1000);
+      const timeString = sleepDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      return {
+        headline: `Safe for restorative sleep around ${timeString}`,
+        details: `Takes ~${hoursTo50.toFixed(1)} hours for blood plasma caffeine to decay below the 50mg sleep cap.`
+      };
+    }
+
+    // ==========================================
+    // CHART.JS: LIGHT-MODE 12-HOUR DECAY CURVE
+    // ==========================================
+    let caffeineChart = null;
+
+    function initOrUpdateChart(totalMg) {
+      const labels = [];
+      const dataPoints = [];
+      const thresholdPoints = [];
+      const now = new Date();
+
+      for (let i = 0; i <= 12; i++) {
+        const t = new Date(now.getTime() + i * 3600 * 1000);
+        labels.push(i === 0 ? 'Now' : t.toLocaleTimeString([], { hour: 'numeric' }));
+        const activeMg = Math.round(totalMg * Math.pow(0.5, i / 5));
+        dataPoints.push(activeMg);
+        thresholdPoints.push(50);
+      }
+
+      const canvas = document.getElementById('caffeineChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      // Create Light-mode vibrant gradient fill
+      const gradient = ctx.createLinearGradient(0, 0, 0, 180);
+      gradient.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
+      gradient.addColorStop(1, 'rgba(245, 158, 11, 0.01)');
+
+      if (caffeineChart) {
+        caffeineChart.data.labels = labels;
+        caffeineChart.data.datasets[0].data = dataPoints;
+        caffeineChart.data.datasets[1].data = thresholdPoints;
+        caffeineChart.update();
+      } else {
+        caffeineChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'Active Caffeine (mg)',
+                data: dataPoints,
+                borderColor: '#F59E0B',
+                backgroundColor: gradient,
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#F59E0B',
+                pointBorderColor: '#18181B',
+                pointBorderWidth: 1.5,
+                pointRadius: 4,
+                pointHoverRadius: 7,
+              },
+              {
+                label: 'Safe Sleep Cap (50mg)',
+                data: thresholdPoints,
+                borderColor: '#10B981',
+                borderWidth: 2,
+                borderDash: [5, 5],
+                fill: false,
+                pointRadius: 0,
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              intersect: false,
+              mode: 'index',
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#FFFFFF',
+                titleColor: '#18181B',
+                bodyColor: '#18181B',
+                titleFont: { weight: '800', size: 12 },
+                bodyFont: { weight: '700', size: 11 },
+                borderColor: '#18181B',
+                borderWidth: 2,
+                padding: 10,
+                boxPadding: 4,
+                callbacks: {
+                  label: function(context) {
+                    return ` ${context.dataset.label}: ${context.raw} mg`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { color: 'rgba(24, 24, 27, 0.08)' },
+                ticks: { color: '#18181B', font: { size: 10, weight: '700' } }
+              },
+              y: {
+                beginAtZero: true,
+                suggestedMax: Math.max(totalMg + 40, 220),
+                grid: { color: 'rgba(24, 24, 27, 0.08)' },
+                ticks: {
+                  color: '#18181B',
+                  font: { size: 10, weight: '700' },
+                  callback: (val) => `${val}mg`
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // ==========================================
+    // CAFFEINE ABSORPTION COUNTDOWN TIMER
+    // ==========================================
+    let kickinInterval = null;
+    const KICKIN_DURATION_SEC = 25 * 60;
+
+    function startKickinCountdown(targetTimeMs = null) {
+      clearInterval(kickinInterval);
+      const banner = document.getElementById('kickin-banner');
+      banner.classList.remove('hidden');
+
+      const endTime = targetTimeMs || (Date.now() + KICKIN_DURATION_SEC * 1000);
+      localStorage.setItem(STORAGE_KEYS.KICKIN_END_TIME, endTime.toString());
+
+      function tick() {
+        const now = Date.now();
+        const diffMs = endTime - now;
+
+        if (diffMs <= 0) {
+          clearInterval(kickinInterval);
+          localStorage.removeItem(STORAGE_KEYS.KICKIN_END_TIME);
+          
+          document.getElementById('kickin-text-countdown').textContent = '00:00';
+          document.getElementById('kickin-timer-display').textContent = '00:00';
+          document.getElementById('kickin-progress-bar').style.width = '0%';
+          
+          const statusBadge = document.getElementById('kickin-status-badge');
+          statusBadge.className = 'px-3 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-mint-300 text-charcoal-900 border-2 border-charcoal-900 shadow-neo-sm animate-pulse';
+          statusBadge.textContent = '⚡ Peak Window Active';
+
+          document.getElementById('kickin-message').innerHTML = `
+            <span class="text-emerald-700 font-black">⚡ Peak Focus Window Active!</span> Caffeine plasma concentration has peaked. Ideal time for deep work & complex problem solving!
+          `;
+
+          playBellChime();
+          return;
+        }
+
+        const totalSec = Math.floor(diffMs / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+        document.getElementById('kickin-text-countdown').textContent = timeStr;
+        document.getElementById('kickin-timer-display').textContent = timeStr;
+
+        const progressPct = (totalSec / KICKIN_DURATION_SEC) * 100;
+        document.getElementById('kickin-progress-bar').style.width = `${progressPct}%`;
+      }
+
+      tick();
+      kickinInterval = setInterval(tick, 1000);
+    }
+
+    document.getElementById('kickin-dismiss-btn').addEventListener('click', () => {
+      document.getElementById('kickin-banner').classList.add('hidden');
+    });
+
+    document.getElementById('kickin-retrigger-btn').addEventListener('click', () => {
+      startKickinCountdown();
+    });
+
+    const storedKickinEnd = localStorage.getItem(STORAGE_KEYS.KICKIN_END_TIME);
+    if (storedKickinEnd) {
+      const endMs = parseInt(storedKickinEnd, 10);
+      if (endMs > Date.now()) {
+        startKickinCountdown(endMs);
+      }
+    }
+
+    // ==========================================
+    // UI UPDATES: COUNTER, STATUS BADGE, TIMELINE
+    // ==========================================
+    function updateCaffeineUI() {
+      const totalMg = getTotalCaffeine();
+
+      document.getElementById('caffeine-counter').textContent = totalMg;
+      document.getElementById('nav-caffeine-summary').textContent = `${totalMg} mg`;
+
+      const pct = Math.min(Math.round((totalMg / 400) * 100), 100);
+      document.getElementById('intake-percentage-text').textContent = `${pct}% of 400mg`;
+      document.getElementById('caffeine-meter-fill').style.width = `${pct}%`;
+
+      // Status Badge logic (Bright Neo-Brutalist styling)
+      // < 200mg: 'Optimal Zone' in fresh green / mint
+      // 200-400mg: 'High Intake' in butter yellow
+      // > 400mg: 'Over Limit' in pastel rose
+      const badge = document.getElementById('status-badge');
+      const dot = document.getElementById('status-dot');
+      const text = document.getElementById('status-text');
+      const tip = document.getElementById('status-tip');
+      const meter = document.getElementById('caffeine-meter-fill');
+
+      if (totalMg < 200) {
+        badge.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-black shadow-neo transition-all bg-mint-200 text-charcoal-900 border-2 border-charcoal-900';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse border border-charcoal-900';
+        text.textContent = 'Optimal Zone';
+        tip.textContent = '<200mg: Peak alertness, working memory, & reaction speed';
+        meter.className = 'h-full bg-emerald-400 rounded-full transition-all duration-500';
+      } else if (totalMg <= 400) {
+        badge.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-black shadow-neo transition-all bg-butter-200 text-charcoal-900 border-2 border-charcoal-900';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse border border-charcoal-900';
+        text.textContent = 'High Intake';
+        tip.textContent = '200-400mg: Approaching FDA ceiling. Counter with hydration';
+        meter.className = 'h-full bg-amber-400 rounded-full transition-all duration-500';
+      } else {
+        badge.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-black shadow-neo transition-all bg-rose-200 text-charcoal-900 border-2 border-charcoal-900 animate-pulse';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 border border-charcoal-900';
+        text.textContent = 'Over Limit';
+        tip.textContent = '>400mg: Restlessness & sleep disruption. Stop caffeine intake';
+        meter.className = 'h-full bg-rose-400 rounded-full transition-all duration-500';
+      }
+
+      const safeSleep = calculateSafeSleep(totalMg);
+      document.getElementById('safe-sleep-display').innerHTML = `
+        <span class="w-2.5 h-2.5 rounded-full ${totalMg <= 50 ? 'bg-emerald-500' : 'bg-amber-500'} border border-charcoal-900"></span>
+        <span>${safeSleep.headline}</span>
+      `;
+      document.getElementById('safe-sleep-sub').textContent = safeSleep.details;
+
+      initOrUpdateChart(totalMg);
+      renderDrinksTimeline();
+      updateHydrationUI();
+    }
+
+    function renderDrinksTimeline() {
+      const container = document.getElementById('drinks-log-container');
+      const countTag = document.getElementById('log-count-tag');
+      countTag.textContent = `${drinks.length} logged`;
+
+      if (drinks.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 text-xs text-charcoal-600 font-semibold bg-[#FAF8F5] rounded-2xl border-2 border-dashed border-zinc-300">
+            No drinks logged yet today. Click a card above to record your first beverage!
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = drinks.map((item, index) => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-[#FAF8F5] border-2 border-charcoal-900 shadow-neo-sm hover:bg-white transition-all">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 border border-charcoal-900"></span>
+            <div>
+              <span class="font-black text-xs text-charcoal-900">${escapeHtml(item.name)}</span>
+              <span class="text-[10px] text-charcoal-600 font-bold ml-2">${item.time || 'Today'}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-mono text-xs font-black text-charcoal-900 bg-butter-200 border border-charcoal-900 px-2 py-0.5 rounded-full">+${item.mg} mg</span>
+            <button
+              type="button"
+              onclick="deleteDrink(${index})"
+              class="w-6 h-6 rounded-full border border-charcoal-900 bg-white hover:bg-rose-100 flex items-center justify-center text-charcoal-900 font-black text-xs shadow-neo-sm transition-all"
+              title="Delete drink"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addDrink(name, mg, time) {
+      drinks.unshift({
+        id: Date.now().toString(),
+        name: name,
+        mg: parseInt(mg, 10),
+        time: time || new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      });
+      localStorage.setItem(STORAGE_KEYS.DRINKS, JSON.stringify(drinks));
+      updateCaffeineUI();
+      startKickinCountdown();
+    }
+
+    window.deleteDrink = function(index) {
+      drinks.splice(index, 1);
+      localStorage.setItem(STORAGE_KEYS.DRINKS, JSON.stringify(drinks));
+      updateCaffeineUI();
+    };
+
+    document.querySelectorAll('.drink-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const name = btn.getAttribute('data-name');
+        const mg = btn.getAttribute('data-mg');
+        addDrink(name, mg);
+      });
+    });
+
+    document.getElementById('reset-today-log-btn').addEventListener('click', () => {
+      drinks = [];
+      localStorage.setItem(STORAGE_KEYS.DRINKS, JSON.stringify(drinks));
+      updateCaffeineUI();
+    });
+
+    document.getElementById('global-reset-btn').addEventListener('click', () => {
+      if (confirm("Reset today's caffeine log, focus sessions, and hydration?")) {
+        drinks = [];
+        waterMl = 0;
+        completedSessions = 0;
+        localStorage.setItem(STORAGE_KEYS.DRINKS, JSON.stringify(drinks));
+        localStorage.setItem(STORAGE_KEYS.WATER, '0');
+        localStorage.setItem(STORAGE_KEYS.FOCUS_SESSIONS, '0');
+        document.getElementById('sessions-completed-badge').textContent = '0 completed';
+        updateCaffeineUI();
+      }
+    });
+
+    // ==========================================
+    // CUSTOM DRINK MODAL
+    // ==========================================
+    const modal = document.getElementById('custom-drink-modal');
+    const customMgSlider = document.getElementById('custom-mg-slider');
+    const customMgDisplay = document.getElementById('custom-mg-display');
+    const customTimeInput = document.getElementById('custom-time-input');
+
+    document.getElementById('open-custom-modal-btn').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const now = new Date();
+      customTimeInput.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    });
+
+    function closeCustomModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.getElementById('custom-drink-form').reset();
+      customMgSlider.value = 120;
+      customMgDisplay.textContent = '120';
+    }
+
+    document.getElementById('close-custom-modal-btn').addEventListener('click', closeCustomModal);
+    document.getElementById('cancel-custom-btn').addEventListener('click', closeCustomModal);
+
+    customMgSlider.addEventListener('input', (e) => {
+      customMgDisplay.textContent = e.target.value;
+    });
+
+    document.querySelectorAll('.preset-mg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-val');
+        customMgSlider.value = val;
+        customMgDisplay.textContent = val;
+      });
+    });
+
+    document.getElementById('custom-drink-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('custom-name-input').value.trim();
+      const mg = parseInt(customMgSlider.value, 10);
+      const timeVal = customTimeInput.value;
+      
+      let formattedTime = '';
+      if (timeVal) {
+        const [h, m] = timeVal.split(':');
+        const d = new Date();
+        d.setHours(parseInt(h, 10), parseInt(m, 10));
+        formattedTime = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+
+      addDrink(name, mg, formattedTime);
+      closeCustomModal();
+    });
+
+    // ==========================================
+    // STUDY TO-DO LIST & ACTIVE TASK PINNING
+    // ==========================================
+    function renderTasks() {
+      const container = document.getElementById('task-list');
+      const badge = document.getElementById('task-completion-badge');
+      const progressBar = document.getElementById('task-progress-bar');
+
+      const completed = tasks.filter(t => t.completed).length;
+      badge.textContent = `${completed} / ${tasks.length} Done`;
+
+      const pct = tasks.length > 0 ? (completed / tasks.length) * 100 : 0;
+      progressBar.style.width = `${pct}%`;
+
+      if (tasks.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 text-xs text-charcoal-600 font-semibold bg-[#FAF8F5] rounded-2xl border-2 border-dashed border-zinc-300">
+            No tasks logged. Add your study goals above!
+          </div>
+        `;
+        renderPinnedTask();
+        return;
+      }
+
+      container.innerHTML = tasks.map(task => {
+        const isPinned = (task.id === pinnedTaskId);
+        return `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-[#FAF8F5] border-2 border-charcoal-900 ${isPinned ? 'bg-amber-100/70 border-amber-500 shadow-neo-sm' : 'shadow-neo-sm'} hover:bg-white transition-all group">
+            <div class="flex items-center gap-2.5 flex-1 min-w-0 pr-2">
+              <input
+                type="checkbox"
+                ${task.completed ? 'checked' : ''}
+                onchange="toggleTaskComplete('${task.id}')"
+                class="w-4 h-4 rounded accent-emerald-500 cursor-pointer border-2 border-charcoal-900"
+              />
+              <span class="text-xs font-bold text-charcoal-900 truncate ${task.completed ? 'line-through text-charcoal-600' : ''}">
+                ${escapeHtml(task.text)}
+              </span>
+            </div>
+            
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button
+                type="button"
+                onclick="pinTask('${task.id}')"
+                class="neo-btn px-2.5 py-0.5 rounded-full text-[10px] font-black ${isPinned ? 'bg-butter-300 text-charcoal-900' : 'bg-white text-charcoal-700 hover:text-charcoal-900'} transition-all"
+                title="${isPinned ? 'Currently pinned to timer' : 'Pin to Focus Session timer'}"
+              >
+                ${isPinned ? '★ Pinned' : 'Pin'}
+              </button>
+              <button
+                type="button"
+                onclick="deleteTask('${task.id}')"
+                class="w-6 h-6 rounded-full border border-charcoal-900 bg-white hover:bg-rose-100 flex items-center justify-center text-charcoal-900 font-black text-xs shadow-neo-sm"
+                title="Delete task"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderPinnedTask();
+    }
+
+    function renderPinnedTask() {
+      const container = document.getElementById('focus-task-container');
+      const content = document.getElementById('focus-task-content');
+      const unpinBtn = document.getElementById('unpin-task-btn');
+
+      const pinnedTask = tasks.find(t => t.id === pinnedTaskId);
+
+      if (pinnedTask) {
+        content.innerHTML = `
+          <span class="text-charcoal-900 font-black text-sm">🎯 ${escapeHtml(pinnedTask.text)}</span>
+        `;
+        unpinBtn.classList.remove('hidden');
+        container.className = 'bg-butter-200 border-2 border-charcoal-900 rounded-2xl p-3.5 transition-all shadow-neo';
+      } else {
+        content.textContent = "No task pinned. Click 'Pin' on any task below to anchor your focus!";
+        unpinBtn.classList.add('hidden');
+        container.className = 'bg-lavender-100 border-2 border-charcoal-900 rounded-2xl p-3.5 transition-all shadow-neo';
+      }
+    }
+
+    window.toggleTaskComplete = function(id) {
+      tasks = tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+      localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+      renderTasks();
+    };
+
+    window.pinTask = function(id) {
+      pinnedTaskId = (pinnedTaskId === id) ? null : id;
+      localStorage.setItem(STORAGE_KEYS.PINNED_TASK_ID, pinnedTaskId || '');
+      renderTasks();
+    };
+
+    window.deleteTask = function(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      if (pinnedTaskId === id) pinnedTaskId = null;
+      localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+      localStorage.setItem(STORAGE_KEYS.PINNED_TASK_ID, pinnedTaskId || '');
+      renderTasks();
+    };
+
+    document.getElementById('unpin-task-btn').addEventListener('click', () => {
+      pinnedTaskId = null;
+      localStorage.setItem(STORAGE_KEYS.PINNED_TASK_ID, '');
+      renderTasks();
+    });
+
+    document.getElementById('add-task-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('new-task-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const newTask = {
+        id: Date.now().toString(),
+        text: text,
+        completed: false
+      };
+      tasks.push(newTask);
+      if (!pinnedTaskId) pinnedTaskId = newTask.id;
+
+      localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+      localStorage.setItem(STORAGE_KEYS.PINNED_TASK_ID, pinnedTaskId || '');
+      input.value = '';
+      renderTasks();
+    });
+
+    // ==========================================
+    // STUDY FOCUS TIMER (25:00 POMODORO)
+    // ==========================================
+    const POMODORO_DURATION = 25 * 60;
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 86;
+
+    let timerSecondsLeft = POMODORO_DURATION;
+    let timerInterval = null;
+    let isTimerRunning = false;
+
+    const timerRing = document.getElementById('timer-ring');
+    timerRing.style.strokeDasharray = `${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`;
+    timerRing.style.strokeDashoffset = '0';
+
+    function renderTimerUI() {
+      const mins = Math.floor(timerSecondsLeft / 60);
+      const secs = timerSecondsLeft % 60;
+      const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      document.getElementById('timer-display').textContent = timeStr;
+
+      const progress = timerSecondsLeft / POMODORO_DURATION;
+      const offset = RING_CIRCUMFERENCE - (progress * RING_CIRCUMFERENCE);
+      timerRing.style.strokeDashoffset = offset.toString();
+
+      if (isTimerRunning) {
+        document.title = `(${timeStr}) Focus Session | CaffeinO'Clock`;
+      } else {
+        document.title = "CaffeinO'Clock - Gen-Z Soft Pop Study Optimizer";
+      }
+    }
+
+    function startTimer() {
+      if (isTimerRunning) return;
+      isTimerRunning = true;
+      getAudioContext();
+
+      document.getElementById('timer-dot').className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping border border-charcoal-900';
+      document.getElementById('timer-state-label').textContent = 'Focusing';
+      document.getElementById('timer-subtext').textContent = 'Stay in the Zone';
+      timerRing.setAttribute('stroke', '#F59E0B');
+
+      timerInterval = setInterval(() => {
+        if (timerSecondsLeft > 0) {
+          timerSecondsLeft--;
+          renderTimerUI();
+        } else {
+          clearInterval(timerInterval);
+          isTimerRunning = false;
+          completedSessions++;
+          localStorage.setItem(STORAGE_KEYS.FOCUS_SESSIONS, completedSessions.toString());
+          document.getElementById('sessions-completed-badge').textContent = `${completedSessions} completed`;
+
+          document.getElementById('timer-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 border border-charcoal-900';
+          document.getElementById('timer-state-label').textContent = 'Complete!';
+          document.getElementById('timer-subtext').textContent = 'Great Job! 5m Break';
+          timerRing.setAttribute('stroke', '#10B981');
+
+          playBellChime();
+          alert("☕ Focus session complete! Time to take a restful 5-minute break.");
+        }
+      }, 1000);
+
+      renderTimerUI();
+    }
+
+    function pauseTimer() {
+      if (!isTimerRunning) return;
+      clearInterval(timerInterval);
+      isTimerRunning = false;
+      document.getElementById('timer-dot').className = 'w-2.5 h-2.5 rounded-full bg-amber-400 border border-charcoal-900';
+      document.getElementById('timer-state-label').textContent = 'Paused';
+      document.getElementById('timer-subtext').textContent = 'Sprint Paused';
+      timerRing.setAttribute('stroke', '#D97706');
+      renderTimerUI();
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      isTimerRunning = false;
+      timerSecondsLeft = POMODORO_DURATION;
+      document.getElementById('timer-dot').className = 'w-2.5 h-2.5 rounded-full bg-zinc-400 border border-charcoal-900';
+      document.getElementById('timer-state-label').textContent = 'Ready';
+      document.getElementById('timer-subtext').textContent = 'Deep Work Block';
+      timerRing.setAttribute('stroke', '#F59E0B');
+      renderTimerUI();
+    }
+
+    document.getElementById('start-focus-btn').addEventListener('click', startTimer);
+    document.getElementById('pause-timer-btn').addEventListener('click', pauseTimer);
+    document.getElementById('reset-timer-btn').addEventListener('click', resetTimer);
+
+    // ==========================================
+    // STUDY MUSIC HUB (SPOTIFY EMBED & PRESETS IN LIGHT THEME)
+    // ==========================================
+    const SPOTIFY_PRESETS = {
+      lofi: 'https://open.spotify.com/embed/playlist/37i9dQZF1DXdLEN7aqioXM?utm_source=generator',
+      classical: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX8Uebhn9wzrS?utm_source=generator',
+      jazz: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4wta20PHgwo?utm_source=generator'
+    };
+
+    const spotifyFrame = document.getElementById('spotify-embed-frame');
+    const musicTabs = document.querySelectorAll('.music-tab-btn');
+
+    musicTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        musicTabs.forEach(t => {
+          t.className = 'music-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white text-charcoal-900 hover:bg-zinc-100 transition-all';
+        });
+        tab.className = 'music-tab-btn active neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-butter-300 text-charcoal-900 transition-all';
+
+        const presetKey = tab.getAttribute('data-preset');
+        if (SPOTIFY_PRESETS[presetKey]) {
+          spotifyFrame.src = SPOTIFY_PRESETS[presetKey];
+        }
+      });
+    });
+
+    document.getElementById('load-custom-music-btn').addEventListener('click', () => {
+      const input = document.getElementById('custom-spotify-input');
+      const url = input.value.trim();
+      if (!url) return;
+
+      let embedUrl = url;
+      if (url.includes('open.spotify.com') && !url.includes('/embed/')) {
+        embedUrl = url.replace('open.spotify.com/', 'open.spotify.com/embed/');
+      }
+      // Remove dark theme parameter if present
+      embedUrl = embedUrl.replace('&theme=0', '').replace('?theme=0', '?');
+      spotifyFrame.src = embedUrl;
+      input.value = '';
+    });
+
+    // ==========================================
+    // HYDRATION BALANCE TRACKER
+    // ==========================================
+    function updateHydrationUI() {
+      const totalMg = getTotalCaffeine();
+      const recommendedMl = 1500 + Math.round((totalMg / 100) * 250);
+
+      document.getElementById('water-counter').textContent = waterMl;
+      document.getElementById('water-target-display').textContent = `${recommendedMl.toLocaleString()} ml`;
+
+      const pct = Math.min(Math.round((waterMl / recommendedMl) * 100), 100);
+      document.getElementById('water-progress-fill').style.width = `${pct}%`;
+
+      localStorage.setItem(STORAGE_KEYS.WATER, waterMl.toString());
+    }
+
+    document.getElementById('add-water-btn').addEventListener('click', () => {
+      waterMl += 250;
+      updateHydrationUI();
+    });
+
+    document.getElementById('reset-water-btn').addEventListener('click', () => {
+      waterMl = 0;
+      updateHydrationUI();
+    });
+
+    // ==========================================
+    // BRAIN-DUMP SCRATCHPAD
+    // ==========================================
+    const scratchpad = document.getElementById('scratchpad-textarea');
+    const savedBadge = document.getElementById('scratchpad-saved-badge');
+    scratchpad.value = localStorage.getItem(STORAGE_KEYS.SCRATCHPAD) || '';
+
+    scratchpad.addEventListener('input', () => {
+      localStorage.setItem(STORAGE_KEYS.SCRATCHPAD, scratchpad.value);
+      savedBadge.textContent = 'Saving...';
+      setTimeout(() => { savedBadge.textContent = 'Saved'; }, 400);
+    });
+
+    document.getElementById('copy-scratchpad-btn').addEventListener('click', () => {
+      if (!scratchpad.value) return;
+      navigator.clipboard.writeText(scratchpad.value).then(() => {
+        const textSpan = document.getElementById('copy-btn-text');
+        textSpan.textContent = 'Copied! ✓';
+        setTimeout(() => { textSpan.textContent = 'Copy Notes'; }, 1500);
+      });
+    });
+
+    document.getElementById('clear-scratchpad-btn').addEventListener('click', () => {
+      if (confirm("Clear your brain dump notes?")) {
+        scratchpad.value = '';
+        localStorage.removeItem(STORAGE_KEYS.SCRATCHPAD);
+        savedBadge.textContent = 'Cleared';
+      }
+    });
+
+    // ==========================================
+    // UTILITIES
+    // ==========================================
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // ==========================================
+    // INITIALIZATION
+    // ==========================================
+    document.getElementById('sessions-completed-badge').textContent = `${completedSessions} completed`;
+    updateCaffeineUI();
+    renderTasks();
+    renderTimerUI();
+    updateHydrationUI();
+  </script>
+</body>
+</html>
