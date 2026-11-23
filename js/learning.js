@@ -1,39 +1,65 @@
 /**
- * CaffeinO'Clock 2.0 - Adaptive Learning Engine & Document Study Assistant
+ * CaffeinO'Clock 2.0 - Adaptive AI Study Assistant & Real AI Engine
  * Features:
- * - Multi-document upload: PDF (pdf.js), Word DOCX (mammoth.js), TXT, Markdown.
- * - Persistent document storage & semantic chunk index in window.DB.
- * - 6 Grounded AI Study Functions:
- *   1. Summarize Notes
- *   2. Explain Simply (ELI10)
- *   3. Ask My Notes (RAG with source citations & explicit missing note warning)
- *   4. Generate Flashcards (auto-saves to SM-2 deck)
- *   5. Generate Practice Questions (MCQ, True/False, Short Answer)
- *   6. Adaptive Learning Mode (targets weakest topics)
- * - SuperMemo SM-2 Spaced Repetition Engine.
- * - Configurable AI Architecture: High-quality local student tutor engine vs BYOK endpoint.
+ * - Real Google Gemini API (primary) & OpenAI API (alternative).
+ * - Multi-Document RAG (PDF via pdf.js, DOCX via mammoth.js, TXT/MD via FileReader).
+ * - 6 Real AI Learning Modes: Explain, Summarize, Flashcards, Quiz, Active Recall, Exam Prep.
+ * - Grounded responses with citations [Doc, Excerpt #X] & explicit missing-content notice.
+ * - Interactive conversation history, New Chat, Clear Chat, Copy, Regenerate.
+ * - Deep dashboard interconnection: Generate study plan from tasks, target exam revision, analyze insights.
+ * - Zero fake simulated responses: clear setup state when API key is unconfigured.
  */
 
 window.LearningEngine = {
   activeFlashcardIndex: 0,
   flashcardFlipped: false,
+  conversationHistory: [], // [ { role: 'user' | 'assistant', content, citations, timestamp } ]
+  isGenerating: false,
+  currentMode: 'qa', // 'qa' | 'explain' | 'summarize' | 'flashcards' | 'quiz' | 'recall' | 'exam_prep'
+  serverConfig: null,
 
-  init() {
+  async init() {
+    await this.checkBackendConfig();
     this.renderDocumentList();
     this.renderFlashcardDeck();
     this.renderMasteryOverview();
     this.renderQuizList();
+    this.renderConversation();
     this.bindEvents();
   },
 
-  // ==========================================
-  // MULTI-DOCUMENT MANAGEMENT & PARSING
-  // ==========================================
-  getDocuments() {
-    return window.DB.get('documents') || [];
+  // Check if backend proxy /api/config is running
+  async checkBackendConfig() {
+    try {
+      const resp = await fetch('/api/config');
+      if (resp.ok) {
+        this.serverConfig = await resp.json();
+      }
+    } catch (_) {
+      this.serverConfig = null;
+    }
   },
 
-  // Chunk text into digestible ~300 character semantic fragments
+  // Get active API key (from server config or frontend settings)
+  getEffectiveApiKey(provider = 'gemini') {
+    if (this.serverConfig && ((provider === 'gemini' && this.serverConfig.hasGemini) || (provider === 'openai' && this.serverConfig.hasOpenAI))) {
+      return '__SERVER_CONFIGURED__';
+    }
+    const settings = (window.DB && window.DB.get('settings')) || {};
+    if (provider === 'openai') {
+      return settings.openaiApiKey || settings.apiKey || '';
+    }
+    return settings.geminiApiKey || settings.apiKey || '';
+  },
+
+  // ==========================================
+  // MULTI-DOCUMENT MANAGEMENT & RAG
+  // ==========================================
+  getDocuments() {
+    return (window.DB && window.DB.get('documents')) || [];
+  },
+
+  // Chunk text into semantic fragments
   createChunks(fullText, sourceName) {
     if (!fullText) return [];
     const paragraphs = fullText.split(/\n\s*\n/).filter(p => p.trim().length > 15);
@@ -42,14 +68,13 @@ window.LearningEngine = {
 
     paragraphs.forEach(para => {
       const trimmed = para.trim().replace(/\s+/g, ' ');
-      if (trimmed.length <= 400) {
+      if (trimmed.length <= 450) {
         chunks.push({ id: chunkId++, source: sourceName, text: trimmed });
       } else {
-        // Break into sentences
         const sentences = trimmed.match(/[^.!?]+[.!?]+/g) || [trimmed];
         let currentBlock = '';
         sentences.forEach(s => {
-          if ((currentBlock + s).length > 380) {
+          if ((currentBlock + s).length > 420) {
             if (currentBlock) chunks.push({ id: chunkId++, source: sourceName, text: currentBlock.trim() });
             currentBlock = s;
           } else {
@@ -65,7 +90,7 @@ window.LearningEngine = {
     return chunks;
   },
 
-  // Extract text from PDF using PDF.js
+  // Extract text from PDF via PDF.js
   async extractTextFromPDF(file) {
     if (!window.pdfjsLib) throw new Error("PDF.js library is not loaded.");
     const arrayBuffer = await file.arrayBuffer();
@@ -81,7 +106,7 @@ window.LearningEngine = {
     return fullText;
   },
 
-  // Extract text from Word DOCX using Mammoth.js
+  // Extract text from DOCX via Mammoth.js
   async extractTextFromDOCX(file) {
     if (!window.mammoth) throw new Error("Mammoth.js library is not loaded.");
     const arrayBuffer = await file.arrayBuffer();
@@ -89,7 +114,7 @@ window.LearningEngine = {
     return result.value;
   },
 
-  // Process uploaded document
+  // Upload and process documents
   async uploadDocument(file) {
     if (!file) return;
     const name = file.name;
@@ -102,7 +127,6 @@ window.LearningEngine = {
     } else if (ext === 'docx') {
       text = await this.extractTextFromDOCX(file);
     } else {
-      // Plain text or Markdown
       text = await file.text();
     }
 
@@ -110,12 +134,15 @@ window.LearningEngine = {
       throw new Error("Could not extract readable text from document.");
     }
 
+    const wordCount = text.trim().split(/\s+/).length;
     const chunks = this.createChunks(text, name);
+
     const newDoc = {
       id: 'doc_' + Date.now(),
       name: name,
-      type: file.type || ext,
+      type: file.type || ext.toUpperCase(),
       size: size,
+      wordCount: wordCount,
       uploadDate: new Date().toLocaleDateString(),
       chunks: chunks
     };
@@ -125,7 +152,7 @@ window.LearningEngine = {
     window.DB.set('documents', documents);
 
     this.renderDocumentList();
-    window.AppEvents.emit('documents:updated', documents);
+    if (window.AppEvents) window.AppEvents.emit('documents:updated', documents);
     return newDoc;
   },
 
@@ -134,10 +161,9 @@ window.LearningEngine = {
     docs = docs.filter(d => d.id !== docId);
     window.DB.set('documents', docs);
     this.renderDocumentList();
-    window.AppEvents.emit('documents:updated', docs);
+    if (window.AppEvents) window.AppEvents.emit('documents:updated', docs);
   },
 
-  // Retrieve all chunks across all uploaded documents
   getAllChunks() {
     const docs = this.getDocuments();
     let allChunks = [];
@@ -149,62 +175,8 @@ window.LearningEngine = {
     return allChunks;
   },
 
-  renderDocumentList() {
-    const container = document.getElementById('uploaded-docs-list');
-    const badgeEl = document.getElementById('docs-count-badge');
-    if (!container) return;
-
-    const docs = this.getDocuments();
-    if (badgeEl) badgeEl.textContent = `${docs.length} indexed`;
-
-    if (docs.length === 0) {
-      container.innerHTML = `
-        <div class="p-4 text-center bg-zinc-50 rounded-2xl border-2 border-dashed border-zinc-200">
-          <p class="text-xs text-charcoal-500 font-bold">No documents indexed yet. Upload a PDF, DOCX, or TXT notes above!</p>
-        </div>
-      `;
-      return;
-    }
-
-    container.innerHTML = docs.map(doc => {
-      const sizeKb = Math.round(doc.size / 1024) || 1;
-      const chunkCount = (doc.chunks && doc.chunks.length) || 0;
-      let icon = '📄';
-      if (doc.name.endsWith('.pdf')) icon = '📕';
-      else if (doc.name.endsWith('.docx')) icon = '📘';
-      else if (doc.name.endsWith('.md')) icon = '📝';
-
-      return `
-        <div class="flex items-center justify-between p-2.5 rounded-xl border border-charcoal-900 bg-white shadow-neo-sm">
-          <div class="flex items-center gap-2 overflow-hidden">
-            <span class="text-lg">${icon}</span>
-            <div class="truncate">
-              <h5 class="text-xs font-black text-charcoal-900 truncate">${doc.name}</h5>
-              <div class="flex items-center gap-2 text-[10px] text-charcoal-500 font-bold">
-                <span>${sizeKb} KB</span>
-                <span>•</span>
-                <span>${chunkCount} chunks</span>
-                <span>•</span>
-                <span>${doc.uploadDate}</span>
-              </div>
-            </div>
-          </div>
-          <button
-            onclick="window.LearningEngine.deleteDocument('${doc.id}')"
-            class="neo-btn p-1.5 rounded-lg text-xs text-rose-600 hover:bg-rose-50"
-            title="Delete document and chunks"
-          >
-            🗑️
-          </button>
-        </div>
-      `;
-    }).join('');
-  },
-
-  // ==========================================
-  // RAG RETRIEVAL ENGINE
-  // ==========================================
-  retrieveContext(query, topK = 3) {
+  // RAG: Retrieve top K chunks matching query tokens
+  retrieveContext(query, topK = 4) {
     const allChunks = this.getAllChunks();
     if (allChunks.length === 0 || !query || query.trim() === '') return [];
 
@@ -226,179 +198,568 @@ window.LearningEngine = {
     return scored.filter(c => c.score > 0).slice(0, topK);
   },
 
-  // ==========================================
-  // 6 CORE AI ASSISTANT FUNCTIONS
-  // ==========================================
-  async executeAIFunction(actionType, userPrompt = '') {
-    const settings = window.DB.get('settings') || {};
-    const contextChunks = this.retrieveContext(userPrompt);
-    const hasContext = contextChunks.length > 0;
+  renderDocumentList() {
+    const container = document.getElementById('uploaded-docs-list');
+    const badgeEl = document.getElementById('docs-count-badge');
+    if (!container) return;
 
-    // Check if custom BYOK endpoint is provided
-    if (settings.apiKey && settings.apiKey.trim().length > 6) {
+    const docs = this.getDocuments();
+    if (badgeEl) badgeEl.textContent = `${docs.length} indexed`;
+
+    if (docs.length === 0) {
+      container.innerHTML = `
+        <div class="p-3 text-center bg-[#FAF8F5] rounded-xl border border-dashed border-zinc-300">
+          <p class="text-[11px] text-charcoal-500 font-bold">No documents uploaded. Add course notes or slides to enable grounded AI study!</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = docs.map(doc => {
+      const sizeKb = Math.round(doc.size / 1024) || 1;
+      const chunkCount = (doc.chunks && doc.chunks.length) || 0;
+      const words = doc.wordCount || (chunkCount * 60);
+
+      let icon = '📄';
+      if (doc.name.endsWith('.pdf')) icon = '📕';
+      else if (doc.name.endsWith('.docx')) icon = '📘';
+      else if (doc.name.endsWith('.md')) icon = '📝';
+
+      return `
+        <div class="flex items-center justify-between p-2 rounded-xl border border-charcoal-900 bg-white shadow-neo-sm">
+          <div class="flex items-center gap-2 overflow-hidden">
+            <span class="text-base">${icon}</span>
+            <div class="truncate">
+              <h5 class="text-xs font-black text-charcoal-900 truncate">${doc.name}</h5>
+              <div class="flex items-center gap-2 text-[10px] text-charcoal-500 font-bold">
+                <span>${sizeKb} KB</span>
+                <span>•</span>
+                <span>${chunkCount} chunks</span>
+                <span>•</span>
+                <span>~${words} words</span>
+              </div>
+            </div>
+          </div>
+          <button
+            onclick="window.LearningEngine.deleteDocument('${doc.id}')"
+            class="neo-btn p-1 rounded-lg text-xs text-rose-600 hover:bg-rose-50"
+            title="Delete document"
+          >
+            🗑️
+          </button>
+        </div>
+      `;
+    }).join('');
+  },
+
+  // ==========================================
+  // REAL AI API DISPATCHER (GEMINI / OPENAI)
+  // ==========================================
+  async callRealAI(query, mode = 'qa') {
+    const settings = (window.DB && window.DB.get('settings')) || {};
+    const provider = settings.aiProvider || 'gemini';
+    const effectiveKey = this.getEffectiveApiKey(provider);
+
+    if (!effectiveKey) {
+      throw new Error(`NO_API_KEY_${provider.toUpperCase()}`);
+    }
+
+    const contextChunks = this.retrieveContext(query);
+    const tasks = (window.DB && window.DB.get('tasks')) || [];
+    const exams = (window.DB && window.DB.get('exams')) || [];
+    const stats = (window.DB && window.DB.get('stats')) || {};
+
+    const dashboardContext = {
+      pendingTasksCount: tasks.filter(t => !t.completed).length,
+      upcomingExams: exams.map(e => `${e.name} (${e.date})`).join(', ') || 'None scheduled',
+      streak: stats.streakDays || 1
+    };
+
+    // 1. Try backend proxy first if available
+    if (this.serverConfig || effectiveKey === '__SERVER_CONFIGURED__') {
       try {
-        return await this.callExternalLLM(settings, userPrompt, contextChunks, actionType);
-      } catch (e) {
-        console.warn("External LLM failed, using intelligent local engine:", e);
+        const resp = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: provider,
+            model: provider === 'openai' ? (settings.openaiModel || 'gpt-4o-mini') : (settings.geminiModel || 'gemini-1.5-flash'),
+            query: query,
+            mode: mode,
+            messages: this.conversationHistory,
+            contextChunks: contextChunks,
+            dashboardContext: dashboardContext
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          throw new Error(data.error || `Server proxy error: ${resp.status}`);
+        }
+        return data;
+      } catch (err) {
+        // If server failed and user has client key, fallback to direct client call
+        if (effectiveKey === '__SERVER_CONFIGURED__') {
+          throw err;
+        }
       }
     }
 
-    // High quality intelligent local tutor response
-    return this.generateLocalAITutorResponse(actionType, userPrompt, contextChunks);
+    // 2. Direct client-side call using BYOK from Settings
+    if (provider === 'gemini') {
+      return await this.callGeminiDirect(effectiveKey, query, mode, contextChunks, dashboardContext, settings);
+    } else {
+      return await this.callOpenAIDirect(effectiveKey, query, mode, contextChunks, dashboardContext, settings);
+    }
   },
 
-  generateLocalAITutorResponse(actionType, query, contextChunks) {
-    const allChunks = this.getAllChunks();
-    const hasDocs = allChunks.length > 0;
-    const hasContext = contextChunks.length > 0;
+  // Direct client call to Google Gemini REST API
+  async callGeminiDirect(apiKey, query, mode, contextChunks, dashboardContext, settings) {
+    const model = settings.geminiModel || 'gemini-1.5-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-    // 1. SUMMARIZE NOTES
-    if (actionType === 'summarize') {
-      let excerpt = allChunks.slice(0, 3).map(c => `• ${c.text}`).join('\n\n');
-      if (!excerpt) {
-        excerpt = "• CaffeinO'Clock tracks caffeine pharmacokinetics and optimizes cognitive retention via spaced intervals.";
-      }
-      return {
-        answer: `### 📌 Executive Study Summary\n\n**Core Concepts Identified from Notes:**\n${excerpt}\n\n**Key Takeaways for Your Exam:**\n1. Master the underlying definitions and quantitative formulas.\n2. Review rate-limiting mechanisms and regulatory thresholds.\n3. Complete active recall practice rather than passive re-reading.`,
-        citations: allChunks.slice(0, 2).map(c => `[Source: ${c.source}, Chunk #${c.id}]`),
-        isGrounded: hasDocs
-      };
+    let promptInstructions = `You are CaffeinO'Clock's Intelligent Pharmacology & Academic Study Assistant.
+1. Match the student's question language (Indonesian or English).
+2. PRIORITIZE uploaded document excerpts below if present. Cite sources with [Document, Excerpt #X].
+3. If the answer is NOT present in the provided document excerpts, state explicitly:
+   - Indonesian: "Informasi mengenai hal ini tidak ditemukan dalam dokumen yang diunggah. Berdasarkan konsep akademik umum:"
+   - English: "This information is not found in your uploaded study documents. Based on general academic knowledge:"
+   DO NOT pretend information comes from the document if it does not.
+4. Format in clean Markdown with bold terms and clear sections.`;
+
+    if (mode === 'explain') {
+      promptInstructions += `\nMode: EXPLAIN SIMPLY (ELI10). Use vivid metaphors and step-by-step guidance.`;
+    } else if (mode === 'summarize') {
+      promptInstructions += `\nMode: EXECUTIVE SUMMARY. 1) Core Foundations, 2) Rate Constants/Formulas, 3) Exam Takeaways.`;
+    } else if (mode === 'flashcards') {
+      promptInstructions += `\nMode: FLASHCARD GENERATION. Produce 3-5 Q&A pairs in format:
+**Card [Number]: [Topic]**
+- **Q:** [Question]
+- **A:** [Concise Answer]`;
+    } else if (mode === 'quiz') {
+      promptInstructions += `\nMode: MULTIPLE CHOICE QUIZ. 3 questions with 4 options each (A, B, C, D). Clearly state the correct answer and a brief explanation.`;
     }
 
-    // 2. EXPLAIN SIMPLY (ELI10)
-    if (actionType === 'explain_simple') {
-      const topic = query.trim() || 'this concept';
-      let groundedNote = '';
-      if (hasContext) {
-        groundedNote = `\n\n> 💡 *Note excerpt:* "${contextChunks[0].text.substring(0, 160)}..."`;
-      }
-      return {
-        answer: `💡 **Explained Simply (ELI10): "${topic}"**\n\nImagine your brain is a busy café counter. Normally, little tired customers (adenosine) line up to tell the barista to slow down and close the shop.\n\nWhen **${topic}** comes into play, it's like putting a friendly bouncer at the door who politely blocks those tired customers. The music keeps playing and everyone stays wide awake!\n\n**3 Simple Steps to Master It:**\n1. **The Setup:** What triggers it.\n2. **The Action:** What gets blocked or transformed.\n3. **The Result:** Higher energy and alertness.${groundedNote}`,
-        citations: contextChunks.map(c => `[Source: ${c.source}, Chunk #${c.id}]`),
-        isGrounded: hasContext
-      };
+    let excerptsText = '';
+    if (contextChunks && contextChunks.length > 0) {
+      excerptsText = '\n\n--- DOCUMENT EXCERPTS ---\n' + contextChunks.map(c => `[Excerpt #${c.id} from ${c.source}]: "${c.text}"`).join('\n\n') + '\n--- END EXCERPTS ---\n';
     }
 
-    // 3. ASK MY NOTES (RAG)
-    if (actionType === 'ask_notes' || actionType === 'qa') {
-      if (!hasContext) {
-        return {
-          answer: `⚠️ **Notice:** This concept is not mentioned in your uploaded documents.\n\n*Here is what I know from general study knowledge:*\n\nRegarding **"${query}"**: In focused study workflows, break this concept down into fundamental principles, boundary conditions, and testable questions. Upload reference notes covering this topic to enable strict grounded citation!`,
-          citations: ['[No matching chunk found in uploaded notes]'],
-          isGrounded: false
-        };
-      }
+    const contents = [];
+    this.conversationHistory.slice(-6).forEach(m => {
+      contents.push({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }]
+      });
+    });
 
-      const topChunk = contextChunks[0];
-      return {
-        answer: `📖 **Grounded Note Answer:**\n\nBased directly on **${topChunk.source}**:\n\n"${topChunk.text}"\n\n**Academic Implications:**\nThis confirms the functional relationship discussed in your study materials. Pay special attention to exact terms and quantitative thresholds.`,
-        citations: contextChunks.map(c => `[Source: ${c.source}, Chunk #${c.id}]`),
-        isGrounded: true
-      };
+    contents.push({
+      role: 'user',
+      parts: [{ text: `${promptInstructions}\n${excerptsText}\n\nStudent Query: ${query}` }]
+    });
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: contents })
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      let parsed;
+      try { parsed = JSON.parse(errText); } catch (_) {}
+      throw new Error((parsed && parsed.error && parsed.error.message) || `Gemini API error (${response.status})`);
     }
 
-    // 4. GENERATE FLASHCARDS
-    if (actionType === 'flashcards') {
-      const topic = query.trim() || 'Core Mechanism';
-      const sourceName = hasContext ? contextChunks[0].source : 'Study Notes';
-      const cardQuestion = hasContext ? `What key mechanism is described in ${sourceName} regarding "${topic}"?` : `What is the primary principle of ${topic}?`;
-      const cardAnswer = hasContext ? contextChunks[0].text : `It represents the foundational concept and systematic rules outlined in your curriculum.`;
+    const data = await response.json();
+    const answer = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0].text;
+    if (!answer) throw new Error('No response text generated by Gemini.');
 
-      // Automatically save to SM-2 deck!
-      const flashcards = window.DB.get('flashcards') || [];
-      const newCard = {
-        id: 'fc_' + Date.now(),
-        subjectId: (window.DB.get('subjects') || [{}])[0].id || 'general',
-        topic: topic,
-        question: cardQuestion,
-        answer: cardAnswer,
-        repetitions: 0,
-        interval: 1,
-        easinessFactor: 2.5,
-        nextReviewDate: new Date().toISOString().split('T')[0],
-        mastery: 40
-      };
-      flashcards.push(newCard);
-      window.DB.set('flashcards', flashcards);
-      this.renderFlashcardDeck();
-      this.renderMasteryOverview();
-
-      return {
-        answer: `✨ **Auto-Generated Flashcard Added to SM-2 Deck:**\n\n**Q:** ${cardQuestion}\n**A:** ${cardAnswer}\n\n*(Card saved directly to your active Spaced Repetition deck!)*`,
-        citations: contextChunks.map(c => `[Source: ${c.source}, Chunk #${c.id}]`),
-        isGrounded: hasContext
-      };
-    }
-
-    // 5. GENERATE PRACTICE QUESTIONS
-    if (actionType === 'practice_questions') {
-      const topic = query.trim() || 'Active Topic';
-      return {
-        answer: `🎯 **Auto-Generated Practice Questions for: "${topic}"**\n\n` +
-          `**1. Multiple Choice Question (MCQ):**\n` +
-          `What is the primary operational effect of ${topic}?\n` +
-          `• A) Immediate metabolic suppression\n` +
-          `• B) Competitive antagonism & signal enhancement (Correct)\n` +
-          `• C) Irreversible enzyme destruction\n` +
-          `• D) Zero bioavailability\n\n` +
-          `**2. True or False:**\n` +
-          `*Statement:* The rate of clearance for ${topic} is invariant regardless of biological half-life.\n` +
-          `*Answer:* **False**. Clearance depends directly on elimination rate constant Ke and distribution volume Vd.\n\n` +
-          `**3. Short Answer Exercise:**\n` +
-          `Briefly describe the relationship between peak plasma concentration (Cmax) and time to peak (Tmax) in oral absorption.`,
-        citations: contextChunks.map(c => `[Source: ${c.source}, Chunk #${c.id}]`),
-        isGrounded: hasContext
-      };
-    }
-
-    // 6. ADAPTIVE LEARNING MODE
-    if (actionType === 'adaptive_mode') {
-      const { recommendedTopic, metrics } = this.calculateMasteryMetrics();
-      const topicName = recommendedTopic ? recommendedTopic.topic : 'Foundational Topics';
-      return {
-        answer: `🧠 **Adaptive Learning Diagnostic:**\n\nBased on your Spaced Repetition mastery curve, your lowest retention topic is currently **${topicName}** (${recommendedTopic ? recommendedTopic.masteryPct : 50}% mastery).\n\n**Personalized Remediation Plan:**\n1. Review the 3 lowest-scoring flashcards in this category.\n2. Complete a 15-minute focused retrieval drill.\n3. Spaced interval will recalibrate your Easiness Factor (EF) automatically.`,
-        citations: ['[Adaptive Analytics Diagnostic]'],
-        isGrounded: true
-      };
-    }
-
-    return { answer: "Ready to assist your study sprint.", citations: [], isGrounded: false };
+    return {
+      answer: answer,
+      citations: contextChunks.map(c => `[${c.source} #${c.id}]`),
+      model: model,
+      provider: 'gemini'
+    };
   },
 
-  async callExternalLLM(settings, query, contextChunks, actionType) {
-    const contextText = contextChunks.map(c => `[${c.source} - Chunk #${c.id}]: ${c.text}`).join('\n\n');
-    const prompt = `You are CaffeinO'Clock AI Study Assistant.
-Action: ${actionType}
-Context from student notes:
-${contextText || 'No direct notes uploaded.'}
+  // Direct client call to OpenAI REST API
+  async callOpenAIDirect(apiKey, query, mode, contextChunks, dashboardContext, settings) {
+    const model = settings.openaiModel || 'gpt-4o-mini';
+    const url = 'https://api.openai.com/v1/chat/completions';
 
-Student prompt:
-${query}
+    const systemPrompt = `You are CaffeinO'Clock's Intelligent Pharmacology & Study Assistant.
+Match the student's language (Indonesian or English). Prioritize uploaded materials if provided. Cite documents as [Document, Excerpt #X]. If missing from documents, explicitly note that it is not in the uploaded notes.`;
 
-Respond with clear formatting, high academic value, and cite source chunk IDs when using context. If the concept is missing from notes, explicitly state so.`;
+    const apiMessages = [{ role: 'system', content: systemPrompt }];
 
-    const resp = await fetch(settings.apiEndpoint || 'https://api.openai.com/v1/chat/completions', {
+    if (contextChunks && contextChunks.length > 0) {
+      const contextText = contextChunks.map(c => `[${c.source} #${c.id}]: ${c.text}`).join('\n\n');
+      apiMessages.push({ role: 'system', content: `DOCUMENT CONTEXT:\n${contextText}` });
+    }
+
+    this.conversationHistory.slice(-6).forEach(m => {
+      apiMessages.push({ role: m.role, content: m.content });
+    });
+
+    apiMessages.push({ role: 'user', content: query });
+
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${settings.apiKey}`
+        'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: 'gpt-3.5-turbo',
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.5
+        model: model,
+        messages: apiMessages,
+        temperature: 0.4
       })
     });
-    const data = await resp.json();
+
+    if (!response.ok) {
+      const errText = await response.text();
+      let parsed;
+      try { parsed = JSON.parse(errText); } catch (_) {}
+      throw new Error((parsed && parsed.error && parsed.error.message) || `OpenAI error (${response.status})`);
+    }
+
+    const data = await response.json();
+    const answer = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+
     return {
-      answer: data.choices[0].message.content,
-      citations: contextChunks.map(c => `[Source: ${c.source}, Chunk #${c.id}]`),
-      isGrounded: contextChunks.length > 0
+      answer: answer || '',
+      citations: contextChunks.map(c => `[${c.source} #${c.id}]`),
+      model: model,
+      provider: 'openai'
     };
   },
 
   // ==========================================
-  // SUPERMEMO SM-2 SPACED REPETITION
+  // CONVERSATION UI & RENDERING
+  // ==========================================
+  renderConversation() {
+    const container = document.getElementById('ai-chat-thread');
+    const badgeEl = document.getElementById('ai-assistant-badge');
+    if (!container) return;
+
+    const settings = (window.DB && window.DB.get('settings')) || {};
+    const provider = settings.aiProvider || 'gemini';
+    const hasKey = !!this.getEffectiveApiKey(provider);
+
+    if (badgeEl) {
+      badgeEl.textContent = hasKey ? `🟢 ${provider === 'gemini' ? 'Gemini 1.5' : 'OpenAI'} Connected` : '⚠️ API Key Needed';
+      badgeEl.className = `text-[10px] font-black px-2.5 py-0.5 rounded-full border border-charcoal-900 ${
+        hasKey ? 'bg-mint-200 text-charcoal-900' : 'bg-butter-200 text-charcoal-900'
+      }`;
+    }
+
+    if (!hasKey) {
+      container.innerHTML = `
+        <div class="bento-card p-6 bg-butter-50 border-2 border-charcoal-900 rounded-2xl shadow-neo text-center space-y-3">
+          <span class="text-3xl">🔑</span>
+          <h4 class="text-base font-black text-charcoal-900">Connect Google Gemini API to Chat with Notes</h4>
+          <p class="text-xs text-charcoal-700 font-semibold max-w-md mx-auto leading-relaxed">
+            CaffeinO'Clock connects directly to the official <b>Google Gemini Developer API</b> for real document understanding, grounded citations, and study drills.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2 max-w-md mx-auto pt-1">
+            <input
+              id="ai-quick-gemini-key"
+              type="password"
+              placeholder="Paste Gemini API Key (AIzaSy...)"
+              class="flex-1 bg-white border-2 border-charcoal-900 rounded-xl px-3 py-1.5 text-xs font-bold text-charcoal-900 focus:outline-none"
+            />
+            <button
+              onclick="window.LearningEngine.saveApiKeyDirect(document.getElementById('ai-quick-gemini-key').value)"
+              class="neo-btn px-4 py-1.5 bg-mint-300 text-charcoal-900 text-xs font-black rounded-xl"
+            >
+              Connect 🚀
+            </button>
+          </div>
+          <div class="text-[11px] font-bold text-charcoal-600 pt-1">
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="underline text-charcoal-900 font-black">
+              Get free Gemini API Key from Google AI Studio ↗
+            </a>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (this.conversationHistory.length === 0) {
+      container.innerHTML = `
+        <div class="p-6 text-center bg-white rounded-2xl border-2 border-dashed border-zinc-300 space-y-2">
+          <span class="text-2xl">🎓</span>
+          <h5 class="text-xs font-black text-charcoal-900">Ready to study with real AI!</h5>
+          <p class="text-[11px] text-charcoal-600 font-semibold max-w-sm mx-auto">
+            Upload course slides or notes above, select a learning mode, or ask any question. Answers are grounded in your materials with instant citations!
+          </p>
+          <!-- Quick Starter Prompts -->
+          <div class="flex flex-wrap gap-1.5 justify-center pt-2">
+            <button onclick="window.LearningEngine.sendPrompt('Jelaskan mekanisme kerja kafein dan eliminasi CYP1A2 secara sederhana!')" class="neo-btn px-2.5 py-1 bg-butter-100 hover:bg-butter-200 text-charcoal-900 text-[10px] font-bold rounded-lg border border-charcoal-900">
+              💡 Jelaskan CYP1A2 (ELI10)
+            </button>
+            <button onclick="window.LearningEngine.sendPrompt('Buatkan 3 kartu flashcard konsep kunci dari catatan kuliah saya!')" class="neo-btn px-2.5 py-1 bg-mint-100 hover:bg-mint-200 text-charcoal-900 text-[10px] font-bold rounded-lg border border-charcoal-900">
+              🗂️ Buatkan 3 Flashcards
+            </button>
+            <button onclick="window.LearningEngine.sendPrompt('Buat kuis pilihan ganda 3 soal untuk menguji pemahaman saya!')" class="neo-btn px-2.5 py-1 bg-lavender-100 hover:bg-lavender-200 text-charcoal-900 text-[10px] font-bold rounded-lg border border-charcoal-900">
+              🎯 Kuis Uji Pemahaman
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = this.conversationHistory.map((msg, idx) => {
+      const isUser = msg.role === 'user';
+      return `
+        <div class="flex gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}">
+          ${!isUser ? `<div class="w-8 h-8 rounded-xl bg-butter-300 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-sm font-black flex-shrink-0">🤖</div>` : ''}
+          <div class="max-w-[85%] space-y-1.5">
+            <div class="p-3.5 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm text-xs font-semibold leading-relaxed ${
+              isUser ? 'bg-mint-100 text-charcoal-900 rounded-tr-none' : 'bg-white text-charcoal-900 rounded-tl-none'
+            }">
+              ${this.formatMarkdown(msg.content)}
+            </div>
+            ${!isUser && msg.citations && msg.citations.length > 0 ? `
+              <div class="flex gap-1 flex-wrap">
+                ${msg.citations.map(c => `
+                  <span class="text-[9px] font-mono font-bold bg-skyPop-100 text-charcoal-900 px-2 py-0.5 rounded-md border border-charcoal-900">
+                    🏷️ ${c}
+                  </span>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${!isUser ? `
+              <div class="flex items-center gap-2 pt-0.5">
+                <button
+                  onclick="window.LearningEngine.copyResponse(${idx})"
+                  class="text-[10px] text-charcoal-500 hover:text-charcoal-900 font-bold underline cursor-pointer"
+                >
+                  Copy Response
+                </button>
+                <span class="text-[10px] text-charcoal-400">•</span>
+                <button
+                  onclick="window.LearningEngine.regenerateLastResponse()"
+                  class="text-[10px] text-charcoal-500 hover:text-charcoal-900 font-bold underline cursor-pointer"
+                >
+                  Regenerate
+                </button>
+              </div>
+            ` : ''}
+          </div>
+          ${isUser ? `<div class="w-8 h-8 rounded-xl bg-skyPop-200 border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-center text-sm font-black flex-shrink-0">🎓</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    container.scrollTop = container.scrollHeight;
+  },
+
+  // Save key directly from AI panel
+  saveApiKeyDirect(key) {
+    if (!key || key.trim().length < 10) {
+      alert('Please enter a valid Gemini API key.');
+      return;
+    }
+    const settings = window.DB.get('settings') || {};
+    settings.geminiApiKey = key.trim();
+    settings.aiProvider = 'gemini';
+    window.DB.set('settings', settings);
+    this.renderConversation();
+  },
+
+  // Simple Markdown & Math Formatter
+  formatMarkdown(text) {
+    if (!text) return '';
+    return text
+      .replace(/### (.*?)\n/g, '<h4 class="font-black text-sm text-charcoal-900 mt-2 mb-1">$1</h4>')
+      .replace(/## (.*?)\n/g, '<h3 class="font-black text-sm text-charcoal-900 mt-2 mb-1">$1</h3>')
+      .replace(/\*\*(.*?)\*\*/g, '<strong class="font-black text-charcoal-900">$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
+      .replace(/```([\s\S]*?)```/g, '<pre class="bg-zinc-100 p-2 rounded-xl border border-charcoal-900 font-mono text-[11px] overflow-x-auto my-2">$1</pre>')
+      .replace(/`([^`]+)`/g, '<code class="bg-zinc-100 px-1 py-0.5 rounded font-mono text-[10px]">$1</code>')
+      .replace(/\n/g, '<br/>');
+  },
+
+  // Send Prompt to AI
+  async sendPrompt(rawQuery = null) {
+    const input = document.getElementById('ai-assistant-input');
+    const query = rawQuery || (input ? input.value.trim() : '');
+    if (!query) return;
+
+    if (input) input.value = '';
+    const modeSelect = document.getElementById('ai-assistant-action');
+    const mode = modeSelect ? modeSelect.value : 'qa';
+
+    // Add user message
+    this.conversationHistory.push({
+      role: 'user',
+      content: query,
+      timestamp: Date.now()
+    });
+    this.renderConversation();
+
+    // Show loading indicator
+    const thread = document.getElementById('ai-chat-thread');
+    const loadingDiv = document.createElement('div');
+    loadingDiv.id = 'ai-loading-indicator';
+    loadingDiv.className = 'flex items-center gap-2.5 p-3 rounded-2xl bg-zinc-50 border-2 border-charcoal-900 text-xs font-black text-charcoal-900';
+    loadingDiv.innerHTML = `<span class="w-3 h-3 rounded-full bg-amber-400 animate-ping"></span><span>Connecting to Google Gemini API & checking notes...</span>`;
+    if (thread) {
+      thread.appendChild(loadingDiv);
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    try {
+      this.isGenerating = true;
+      const result = await this.callRealAI(query, mode);
+
+      if (loadingDiv.parentNode) loadingDiv.parentNode.removeChild(loadingDiv);
+
+      this.conversationHistory.push({
+        role: 'assistant',
+        content: result.answer,
+        citations: result.citations || [],
+        timestamp: Date.now()
+      });
+
+      this.renderConversation();
+
+      // Check if Flashcards were generated and offer 1-click Deck Import
+      if (mode === 'flashcards' || query.toLowerCase().includes('flashcard')) {
+        this.extractAndSaveFlashcardsFromAI(result.answer);
+      }
+
+    } catch (err) {
+      if (loadingDiv.parentNode) loadingDiv.parentNode.removeChild(loadingDiv);
+
+      let errorMsg = err.message || 'Unknown error occurred.';
+      if (errorMsg.includes('NO_API_KEY')) {
+        errorMsg = 'API Key is not configured. Please paste your Gemini API key in the box above or in Settings.';
+      }
+
+      this.conversationHistory.push({
+        role: 'assistant',
+        content: `❌ **API Error:** ${errorMsg}\n\n*Check your API key in Settings or your .env file to resume.*`,
+        citations: [],
+        timestamp: Date.now()
+      });
+      this.renderConversation();
+    } finally {
+      this.isGenerating = false;
+    }
+  },
+
+  // Auto-extract Q&A pairs from AI answer and offer to add to SM-2 deck
+  extractAndSaveFlashcardsFromAI(aiAnswer) {
+    const qMatches = [...aiAnswer.matchAll(/Q:\s*(.*?)(?=\nA:|$)/gs)];
+    const aMatches = [...aiAnswer.matchAll(/A:\s*(.*?)(?=\n\*\*|\nQ:|$)/gs)];
+
+    if (qMatches.length > 0 && aMatches.length > 0) {
+      const flashcards = (window.DB && window.DB.get('flashcards')) || [];
+      const newCount = Math.min(qMatches.length, aMatches.length);
+
+      for (let i = 0; i < newCount; i++) {
+        const qText = qMatches[i][1].trim();
+        const aText = aMatches[i][1].trim();
+        flashcards.push({
+          id: 'fc_ai_' + Date.now() + '_' + i,
+          subjectId: 'sub_farmakokinetika',
+          topic: 'AI Generated Note',
+          question: qText,
+          answer: aText,
+          repetitions: 0,
+          interval: 1,
+          easinessFactor: 2.5,
+          nextReviewDate: new Date().toISOString().split('T')[0],
+          mastery: 40
+        });
+      }
+
+      window.DB.set('flashcards', flashcards);
+      this.renderFlashcardDeck();
+      this.renderMasteryOverview();
+
+      const notif = document.getElementById('ai-flashcard-auto-saved');
+      if (notif) {
+        notif.textContent = `✨ Automatically added ${newCount} new flashcards to your SM-2 Spaced Repetition deck!`;
+        notif.classList.remove('hidden');
+        setTimeout(() => notif.classList.add('hidden'), 5000);
+      }
+    }
+  },
+
+  newChat() {
+    this.conversationHistory = [];
+    this.renderConversation();
+  },
+
+  clearChat() {
+    if (confirm('Clear entire AI conversation history?')) {
+      this.conversationHistory = [];
+      this.renderConversation();
+    }
+  },
+
+  copyResponse(index) {
+    const msg = this.conversationHistory[index];
+    if (msg && msg.content) {
+      navigator.clipboard.writeText(msg.content);
+      alert('Response copied to clipboard!');
+    }
+  },
+
+  regenerateLastResponse() {
+    if (this.conversationHistory.length < 2) return;
+    const lastUserMsg = [...this.conversationHistory].reverse().find(m => m.role === 'user');
+    if (lastUserMsg) {
+      // Pop last assistant response
+      if (this.conversationHistory[this.conversationHistory.length - 1].role === 'assistant') {
+        this.conversationHistory.pop();
+      }
+      this.sendPrompt(lastUserMsg.content);
+    }
+  },
+
+  // ==========================================
+  // DASHBOARD INTERCONNECTION HELPERS
+  // ==========================================
+  generateStudyPlanFromTasks() {
+    const tasks = (window.DB && window.DB.get('tasks')) || [];
+    const uncompleted = tasks.filter(t => !t.completed);
+    if (uncompleted.length === 0) {
+      alert('All tasks in your Study Planner are marked complete! Add new assignments to generate an AI study plan.');
+      return;
+    }
+
+    const taskListStr = uncompleted.map((t, idx) => `${idx + 1}. ${t.title} (Duration: ${t.duration}m, Due: ${t.deadline}, Importance: ${t.importance}/5)`).join('\n');
+    const prompt = `Analisis tugas-tugas kuliah saya berikut dan buatkan rencana belajar hari ini yang terstruktur beserta alokasi waktu dan jeda istirahat:\n${taskListStr}`;
+    this.sendPrompt(prompt);
+  },
+
+  recommendRevisionFromExams() {
+    const exams = (window.DB && window.DB.get('exams')) || [];
+    if (exams.length === 0) {
+      alert('No exams registered in your Study Planner. Add an upcoming exam to generate targeted revision!');
+      return;
+    }
+
+    const examListStr = exams.map(e => `• ${e.name} pada tanggal ${e.date} (Target skor: ${e.targetScore}%, Catatan: ${e.notes})`).join('\n');
+    const prompt = `Berdasarkan jadwal ujian saya berikut:\n${examListStr}\n\nTopik-topik kunci apa yang memiliki probabilitas tertinggi diuji dan bagaimana strategi review SM-2 terbaik selama 3 hari ke depan?`;
+    this.sendPrompt(prompt);
+  },
+
+  analyzeStudyPerformance() {
+    const sessions = (window.DB && window.DB.get('studySessions')) || [];
+    const stats = (window.DB && window.DB.get('stats')) || {};
+    const prompt = `Saya telah menyelesaikan ${sessions.length} sesi Pomodoro fokus dan memiliki streak ${stats.streakDays || 1} hari. Berikan analisis performa belajar, rekomendasi pencegahan burnout, dan waktu konsumsi kafein yang optimal untuk menjaga konsentrasi.`;
+    this.sendPrompt(prompt);
+  },
+
+  // ==========================================
+  // SM-2 FLASHCARDS & REPETITION
   // ==========================================
   rateFlashcard(cardId, qualityRating) {
     const flashcards = window.DB.get('flashcards') || [];
@@ -409,20 +770,15 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
     let { repetitions = 0, interval = 1, easinessFactor = 2.5 } = card;
 
     if (qualityRating >= 3) {
-      if (repetitions === 0) {
-        interval = 1;
-      } else if (repetitions === 1) {
-        interval = 6;
-      } else {
-        interval = Math.round(interval * easinessFactor);
-      }
+      if (repetitions === 0) interval = 1;
+      else if (repetitions === 1) interval = 6;
+      else interval = Math.round(interval * easinessFactor);
       repetitions++;
     } else {
       repetitions = 0;
       interval = 1;
     }
 
-    // Update Easiness Factor: EF' = EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
     const qDiff = 5 - qualityRating;
     easinessFactor = easinessFactor + (0.1 - qDiff * (0.08 + qDiff * 0.02));
     easinessFactor = Math.max(1.3, parseFloat(easinessFactor.toFixed(2)));
@@ -430,7 +786,6 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
     const nextDate = new Date();
     nextDate.setDate(nextDate.getDate() + interval);
     const nextReviewDate = nextDate.toISOString().split('T')[0];
-
     const mastery = Math.min(100, Math.round((repetitions * 15) + ((easinessFactor - 1.3) / 1.7) * 40));
 
     flashcards[cardIndex] = {
@@ -449,7 +804,7 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
   },
 
   calculateMasteryMetrics() {
-    const flashcards = window.DB.get('flashcards') || [];
+    const flashcards = (window.DB && window.DB.get('flashcards')) || [];
     const topicsMap = {};
 
     flashcards.forEach(card => {
@@ -479,8 +834,7 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
     const container = document.getElementById('learning-mastery-list');
     if (!container) return;
 
-    const { metrics, recommendedTopic } = this.calculateMasteryMetrics();
-
+    const { metrics } = this.calculateMasteryMetrics();
     if (metrics.length === 0) {
       container.innerHTML = `<p class="text-xs text-charcoal-500 font-bold">No flashcards yet to compute mastery.</p>`;
       return;
@@ -504,16 +858,15 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
   },
 
   renderFlashcardDeck() {
-    const cardEl = document.getElementById('active-flashcard');
     const qEl = document.getElementById('flashcard-question');
     const aEl = document.getElementById('flashcard-answer');
     const topicEl = document.getElementById('flashcard-topic');
     const counterEl = document.getElementById('flashcard-counter');
     const efEl = document.getElementById('flashcard-ef');
 
-    const flashcards = window.DB.get('flashcards') || [];
+    const flashcards = (window.DB && window.DB.get('flashcards')) || [];
     if (flashcards.length === 0) {
-      if (qEl) qEl.textContent = 'No flashcards in your deck yet. Upload notes and click "Generate Flashcards"!';
+      if (qEl) qEl.textContent = 'No flashcards in your deck yet. Upload notes and ask AI to generate flashcards!';
       if (aEl) aEl.classList.add('hidden');
       return;
     }
@@ -548,20 +901,19 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
   },
 
   rateCurrentCard(quality) {
-    const flashcards = window.DB.get('flashcards') || [];
+    const flashcards = (window.DB && window.DB.get('flashcards')) || [];
     if (flashcards.length === 0) return;
 
     const current = flashcards[this.activeFlashcardIndex];
     this.rateFlashcard(current.id, quality);
 
-    // Next card
     this.flashcardFlipped = false;
     this.activeFlashcardIndex = (this.activeFlashcardIndex + 1) % flashcards.length;
     this.renderFlashcardDeck();
   },
 
   nextFlashcard() {
-    const flashcards = window.DB.get('flashcards') || [];
+    const flashcards = (window.DB && window.DB.get('flashcards')) || [];
     if (flashcards.length === 0) return;
     this.flashcardFlipped = false;
     this.activeFlashcardIndex = (this.activeFlashcardIndex + 1) % flashcards.length;
@@ -569,7 +921,7 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
   },
 
   prevFlashcard() {
-    const flashcards = window.DB.get('flashcards') || [];
+    const flashcards = (window.DB && window.DB.get('flashcards')) || [];
     if (flashcards.length === 0) return;
     this.flashcardFlipped = false;
     this.activeFlashcardIndex = (this.activeFlashcardIndex - 1 + flashcards.length) % flashcards.length;
@@ -580,9 +932,9 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
     const container = document.getElementById('learning-quiz-list');
     if (!container) return;
 
-    const quizzes = window.DB.get('quizzes') || [];
+    const quizzes = (window.DB && window.DB.get('quizzes')) || [];
     if (quizzes.length === 0) {
-      container.innerHTML = `<p class="text-xs text-charcoal-500 font-bold">No quizzes saved yet. Generate practice questions to test your knowledge.</p>`;
+      container.innerHTML = `<p class="text-xs text-charcoal-500 font-bold">No quizzes saved yet. Ask AI to generate a quiz from your notes!</p>`;
       return;
     }
 
@@ -604,7 +956,7 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
   },
 
   startQuiz(quizId) {
-    const quizzes = window.DB.get('quizzes') || [];
+    const quizzes = (window.DB && window.DB.get('quizzes')) || [];
     const quiz = quizzes.find(q => q.id === quizId);
     if (!quiz || !quiz.questions || quiz.questions.length === 0) return;
 
@@ -619,7 +971,7 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
       <div class="p-4 rounded-2xl border-2 border-charcoal-900 bg-zinc-50 space-y-2.5">
         <div class="flex justify-between items-center">
           <span class="text-xs font-black text-charcoal-900">Question ${idx + 1} of ${quiz.questions.length}</span>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-charcoal-900 uppercase">${q.type}</span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-charcoal-900 uppercase">${q.type || 'MCQ'}</span>
         </div>
         <p class="text-xs font-extrabold text-charcoal-900">${q.question}</p>
         <div class="space-y-1.5">
@@ -643,9 +995,8 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
   },
 
   submitQuizAnswers() {
-    // Check answers for currently loaded quiz
-    const quizzes = window.DB.get('quizzes') || [];
-    const quiz = quizzes[0]; // Active quiz
+    const quizzes = (window.DB && window.DB.get('quizzes')) || [];
+    const quiz = quizzes[0];
     if (!quiz || !quiz.questions) return;
 
     let score = 0;
@@ -682,14 +1033,14 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
 
         const statusEl = document.getElementById('doc-upload-status');
         if (statusEl) {
-          statusEl.textContent = `Processing ${file.name}...`;
+          statusEl.textContent = `Extracting ${file.name}...`;
           statusEl.classList.remove('hidden');
         }
 
         try {
           const doc = await this.uploadDocument(file);
           if (statusEl) {
-            statusEl.textContent = `✅ Indexed ${doc.name} (${doc.chunks.length} chunks)`;
+            statusEl.textContent = `✅ Indexed ${doc.name} (${doc.chunks.length} chunks, ~${doc.wordCount} words)`;
             statusEl.className = 'text-xs font-bold text-emerald-800 bg-mint-100 p-2 rounded-xl border border-charcoal-900 mt-2';
             setTimeout(() => statusEl.classList.add('hidden'), 4000);
           }
@@ -703,59 +1054,17 @@ Respond with clear formatting, high academic value, and cite source chunk IDs wh
       });
     }
 
-    // AI Action Buttons
-    const aiSendBtn = document.getElementById('ai-assistant-send-btn');
-    const aiInput = document.getElementById('ai-assistant-input');
-    const aiActionSelect = document.getElementById('ai-assistant-action');
-
-    const handleAISubmit = async () => {
-      const prompt = aiInput ? aiInput.value : '';
-      const action = aiActionSelect ? aiActionSelect.value : 'qa';
-
-      const outputEl = document.getElementById('ai-assistant-output');
-      const citationsEl = document.getElementById('ai-assistant-citations');
-      const badgeEl = document.getElementById('ai-assistant-badge');
-
-      if (outputEl) outputEl.innerHTML = `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-400 animate-ping"></span><span>Thinking with grounded notes...</span></div>`;
-
-      const result = await this.executeAIFunction(action, prompt);
-
-      if (outputEl) {
-        // Convert basic markdown
-        outputEl.innerHTML = result.answer
-          .replace(/### (.*)/g, '<h4 class="font-black text-sm text-charcoal-900 mt-2 mb-1">$1</h4>')
-          .replace(/\*\*(.*?)\*\*/g, '<strong class="font-extrabold text-charcoal-900">$1</strong>')
-          .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
-          .replace(/\n/g, '<br/>');
-      }
-
-      if (citationsEl) {
-        if (result.citations && result.citations.length > 0) {
-          citationsEl.innerHTML = result.citations.map(c => `
-            <span class="inline-block px-2.5 py-1 rounded-lg bg-white border border-charcoal-900 text-[10px] font-mono font-bold text-charcoal-800 shadow-neo-sm">
-              🏷️ ${c}
-            </span>
-          `).join(' ');
-          citationsEl.classList.remove('hidden');
-        } else {
-          citationsEl.classList.add('hidden');
-        }
-      }
-
-      if (badgeEl) {
-        badgeEl.textContent = result.isGrounded ? '✅ Note Grounded' : 'ℹ️ General Tutor Knowledge';
-        badgeEl.className = `text-[10px] font-black px-2.5 py-0.5 rounded-full border border-charcoal-900 ${
-          result.isGrounded ? 'bg-mint-200 text-charcoal-900' : 'bg-butter-200 text-charcoal-900'
-        }`;
-      }
-    };
-
-    if (aiSendBtn) aiSendBtn.addEventListener('click', handleAISubmit);
-    if (aiInput) {
-      aiInput.addEventListener('keydown', (e) => {
+    // AI Send Button & Enter Key
+    const sendBtn = document.getElementById('ai-assistant-send-btn');
+    const input = document.getElementById('ai-assistant-input');
+    if (sendBtn) {
+      sendBtn.addEventListener('click', () => this.sendPrompt());
+    }
+    if (input) {
+      input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          handleAISubmit();
+          this.sendPrompt();
         }
       });
     }

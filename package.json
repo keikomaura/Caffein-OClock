@@ -1,0 +1,20 @@
+{
+  "name": "caffeinoclock-2",
+  "version": "2.0.0",
+  "description": "CaffeinO'Clock 2.0 - AI-Powered Learning, Focus & Cognitive Wellness Platform",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "caffeine-tracker",
+    "pomodoro",
+    "ai-study-assistant",
+    "google-gemini",
+    "google-maps",
+    "spaced-repetition"
+  ],
+  "author": "CaffeinO'Clock Team",
+  "license": "MIT"
+}
