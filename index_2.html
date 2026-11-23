@@ -24,6 +24,13 @@
     }
   </script>
 
+  <!-- Mammoth.js for Word (.docx) Document Text Extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <!-- Leaflet.js Interactive Maps CDN & CSS for Study Spot Finder -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -145,8 +152,16 @@
 
     /* Modal Backdrop */
     .modal-backdrop {
-      background: rgba(24, 24, 27, 0.6);
+      background: rgba(24, 24, 27, 0.65);
       backdrop-filter: blur(4px);
+    }
+
+    #cafe-leaflet-map {
+      height: 340px;
+      width: 100%;
+      border-radius: 1.25rem;
+      border: 2px solid #18181B;
+      z-index: 10;
     }
   </style>
 </head>
@@ -213,10 +228,13 @@
           <span>⚡</span><span>Brain Gym</span>
         </button>
         <button data-view="wellness" class="nav-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white hover:bg-zinc-100 text-charcoal-900 transition-all flex items-center gap-1.5">
-          <span>🌿</span><span>Wellness & Wrapped</span>
+          <span>📊</span><span>My Study Insights</span>
+        </button>
+        <button data-view="cafes" class="nav-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white hover:bg-zinc-100 text-charcoal-900 transition-all flex items-center gap-1.5">
+          <span>📍</span><span>Study Spots ☕</span>
         </button>
         <button data-view="settings" class="nav-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white hover:bg-zinc-100 text-charcoal-900 transition-all flex items-center gap-1.5">
-          <span>⚙️</span><span>Settings & Rooms</span>
+          <span>⚙️</span><span>Settings</span>
         </button>
       </div>
     </div>
@@ -331,11 +349,46 @@
         </div>
       </div>
 
+      <!-- Quick Scratchpad Bento -->
+      <div class="bento-card p-5 bg-white space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-black uppercase text-charcoal-700">🧠 Cognitive Scratchpad & Formulas</span>
+          <span class="text-[10px] text-charcoal-500 font-bold">Auto-saves to browser memory</span>
+        </div>
+        <textarea
+          id="brain-scratchpad"
+          rows="3"
+          placeholder="Jot down quick formulas, exam notes, or active study ideas..."
+          class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-2xl p-3 text-xs font-bold text-charcoal-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        ></textarea>
+      </div>
+
     </section>
 
     <!-- ================= VIEW 2: STUDY PLANNER ================= -->
     <section id="view-planner" class="app-view hidden space-y-6">
       
+      <!-- Subject Filter & Custom Subject Bar -->
+      <div class="bento-card p-4 bg-white">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-black uppercase text-charcoal-700">Filter Subjects:</span>
+            <div id="planner-subject-filters" class="flex items-center gap-1.5 flex-wrap">
+              <!-- Subject pills dynamically rendered -->
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-charcoal-700">Sort by:</span>
+            <select id="planner-sort-select" class="bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl px-2.5 py-1 text-xs font-bold text-charcoal-900">
+              <option value="priority">Priority Score (High to Low)</option>
+              <option value="deadline">Earliest Deadline</option>
+              <option value="importance">Highest Importance</option>
+              <option value="difficulty">Most Difficult</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         <!-- Task Creator & Prioritized List (7 cols) -->
@@ -343,69 +396,130 @@
           <div class="flex justify-between items-center pb-4 border-b-2 border-zinc-200">
             <div>
               <h2 class="text-xl font-black text-charcoal-900">Task Prioritization Matrix</h2>
-              <p class="text-xs text-charcoal-600 font-semibold">Formula: 0.4×Urgency + 0.3×Importance + 0.3×Difficulty</p>
+              <p class="text-xs text-charcoal-600 font-semibold">Priority Formula: (0.4×Urgency) + (0.3×Importance) + (0.3×Difficulty)</p>
             </div>
-            <button
-              onclick="window.App.generateTimetableUI()"
-              class="neo-btn px-4 py-2 rounded-full text-xs font-black bg-butter-300 text-charcoal-900"
-            >
-              Generate Daily Timetable ✨
-            </button>
           </div>
 
           <!-- Add Task Form -->
-          <form id="new-task-full-form" class="space-y-3 bg-[#FAF8F5] p-4 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm" onsubmit="event.preventDefault(); const title = document.getElementById('pt-title').value; if(!title) return; const tasks = window.DB.get('tasks')||[]; tasks.unshift({ id: 't_'+Date.now(), title, subjectId: document.getElementById('pt-subject').value, deadline: document.getElementById('pt-date').value, duration: parseInt(document.getElementById('pt-duration').value)||30, importance: parseInt(document.getElementById('pt-importance').value)||3, difficulty: parseInt(document.getElementById('pt-difficulty').value)||3, completed: false, pinned: false }); window.DB.set('tasks', tasks); window.App.renderPlannerView(); this.reset();">
+          <form id="new-task-full-form" class="space-y-3 bg-[#FAF8F5] p-4 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input id="pt-title" type="text" required placeholder="Task / Assignment Title" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-3 py-2 text-xs font-bold text-charcoal-900 placeholder-charcoal-400 focus:outline-none focus:ring-2 focus:ring-amber-400" />
-              <select id="pt-subject" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-3 py-2 text-xs font-bold text-charcoal-900">
-                <option value="sub_cs">💻 Computer Science</option>
-                <option value="sub_math">📐 Calculus & Math</option>
-                <option value="sub_bio">🧠 Cognitive Neuro</option>
-                <option value="sub_lit">📚 Literature</option>
+              <input id="task-title-input" type="text" required placeholder="Task / Assignment Title" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-3 py-2 text-xs font-bold text-charcoal-900 placeholder-charcoal-400 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              <select id="task-subject-select" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-3 py-2 text-xs font-bold text-charcoal-900">
+                <!-- Dynamically populated from window.DB.subjects -->
               </select>
             </div>
             <div class="grid grid-cols-3 gap-3">
               <div>
                 <label class="text-[10px] font-black uppercase text-charcoal-600 block mb-1">Due Date</label>
-                <input id="pt-date" type="date" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1.5 text-xs font-bold text-charcoal-900" />
+                <input id="task-deadline-input" type="date" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1.5 text-xs font-bold text-charcoal-900" />
               </div>
               <div>
-                <label class="text-[10px] font-black uppercase text-charcoal-600 block mb-1">Duration (m)</label>
-                <input id="pt-duration" type="number" value="45" min="15" max="180" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1.5 text-xs font-bold text-charcoal-900" />
+                <label class="text-[10px] font-black uppercase text-charcoal-600 block mb-1">Duration (min)</label>
+                <input id="task-duration-input" type="number" value="45" min="15" max="180" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1.5 text-xs font-bold text-charcoal-900" />
               </div>
               <div>
                 <label class="text-[10px] font-black uppercase text-charcoal-600 block mb-1">Importance (1-5)</label>
-                <input id="pt-importance" type="number" value="4" min="1" max="5" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1.5 text-xs font-bold text-charcoal-900" />
+                <input id="task-importance-input" type="number" value="4" min="1" max="5" class="w-full bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1.5 text-xs font-bold text-charcoal-900" />
               </div>
             </div>
-            <div class="flex justify-end pt-1">
-              <button type="submit" class="neo-btn px-4 py-1.5 rounded-full text-xs font-black bg-mint-300 text-charcoal-900">
+            <div class="flex items-center justify-between pt-1">
+              <div class="flex items-center gap-2">
+                <label class="text-[10px] font-black uppercase text-charcoal-600">Difficulty (1-5):</label>
+                <input id="task-difficulty-input" type="number" value="3" min="1" max="5" class="w-16 bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1 text-xs font-bold text-charcoal-900" />
+              </div>
+              <button type="submit" class="neo-btn px-5 py-2 rounded-full text-xs font-black bg-mint-300 text-charcoal-900">
                 + Add Task to Matrix
               </button>
             </div>
+            <div id="task-form-feedback" class="hidden"></div>
           </form>
 
           <!-- Task List -->
-          <div id="planner-task-list" class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-            <!-- Dynamic task items -->
+          <div id="planner-task-list" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            <!-- Dynamic task items with Edit, Delete, Pin, Complete -->
           </div>
         </div>
 
-        <!-- Generated Study Plan Timetable (5 cols) -->
-        <div class="lg:col-span-5 bento-card p-6 space-y-4 bg-skyPop-100/40">
-          <div class="flex items-center gap-2.5 pb-3 border-b-2 border-zinc-200">
-            <span class="text-2xl">🗓️</span>
-            <div>
-              <h3 class="text-lg font-black text-charcoal-900">Today's Optimized Schedule</h3>
-              <p class="text-xs text-charcoal-600 font-semibold">Non-overlapping blocks with 10m recovery</p>
+        <!-- Generated Study Plan Timetable & Exams (5 cols) -->
+        <div class="lg:col-span-5 space-y-6">
+          
+          <!-- Timetable Card -->
+          <div class="bento-card p-6 space-y-4 bg-skyPop-100/40">
+            <div class="flex items-center justify-between pb-3 border-b-2 border-zinc-200">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🗓️</span>
+                <div>
+                  <h3 class="text-lg font-black text-charcoal-900">Today's Study Schedule</h3>
+                  <p class="text-xs text-charcoal-600 font-semibold">Non-overlapping blocks with 10m recovery</p>
+                </div>
+              </div>
+              <button
+                onclick="window.StudyPlanner.renderTimetable()"
+                class="neo-btn p-1.5 rounded-full bg-white text-xs font-black"
+                title="Refresh Schedule"
+              >
+                🔄
+              </button>
+            </div>
+
+            <div id="planner-timetable-container" class="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+              <!-- Dynamically populated from active tasks -->
             </div>
           </div>
 
-          <div id="planner-timetable-container" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
-            <p class="text-xs text-charcoal-600 font-bold p-4 bg-white rounded-2xl border-2 border-dashed border-zinc-300 text-center">
-              Click "Generate Daily Timetable" to build your schedule!
-            </p>
+          <!-- Exam Countdown Card -->
+          <div class="bento-card p-6 space-y-4 bg-butter-100/40">
+            <div class="flex items-center justify-between pb-3 border-b-2 border-zinc-200">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🎯</span>
+                <h3 class="text-base font-black text-charcoal-900">Major Exams Countdown</h3>
+              </div>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white border border-charcoal-900 shadow-neo-sm">Urgency Factor</span>
+            </div>
+
+            <div id="exams-list-container" class="space-y-2.5 max-h-48 overflow-y-auto pr-1">
+              <!-- Dynamic exams list -->
+            </div>
+
+            <!-- Add Exam Quick Inputs -->
+            <div class="pt-2 border-t border-zinc-200 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <input id="new-exam-name" type="text" placeholder="Exam Name" class="bg-white border-2 border-charcoal-900 rounded-xl px-2.5 py-1 text-xs font-bold" />
+                <input id="new-exam-date" type="date" class="bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1 text-xs font-bold" />
+              </div>
+              <div class="flex gap-2">
+                <select id="new-exam-subject" class="flex-1 bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1 text-xs font-bold">
+                  <option value="sub_farmakokinetika">Farmakokinetika</option>
+                  <option value="sub_farmako">Farmakologi</option>
+                  <option value="sub_fitokimia">Fitokimia</option>
+                  <option value="sub_kimia_med">Kimia Medisinal</option>
+                </select>
+                <input id="new-exam-score" type="number" value="90" placeholder="Target %" class="w-20 bg-white border-2 border-charcoal-900 rounded-xl px-2 py-1 text-xs font-bold" />
+                <input id="new-exam-notes" type="hidden" value="Important exam target" />
+                <button id="add-exam-btn" class="neo-btn px-3 py-1 bg-butter-300 text-charcoal-900 font-black text-xs rounded-xl">
+                  + Add
+                </button>
+              </div>
+            </div>
           </div>
+
+          <!-- Study Habits Checklist Card -->
+          <div class="bento-card p-6 space-y-3 bg-mint-100/30">
+            <div class="flex justify-between items-center pb-2 border-b border-zinc-200">
+              <span class="text-xs font-black uppercase text-charcoal-700">Daily Study Habits</span>
+              <span class="text-[10px] font-bold text-charcoal-600">Streak builders</span>
+            </div>
+            <div id="habits-checklist-container" class="space-y-2">
+              <!-- Habits rendered dynamically -->
+            </div>
+            <div class="flex gap-2 pt-2">
+              <input id="new-habit-input" type="text" placeholder="Add new daily habit..." class="flex-1 bg-white border-2 border-charcoal-900 rounded-xl px-2.5 py-1 text-xs font-bold" />
+              <button id="add-habit-btn" class="neo-btn px-3 py-1 bg-mint-300 text-charcoal-900 font-black text-xs rounded-xl">
+                Add
+              </button>
+            </div>
+          </div>
+
         </div>
 
       </div>
@@ -417,7 +531,7 @@
       
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        <!-- Flashcard SM-2 Deck (6 cols) -->
+        <!-- Flashcard SM-2 Deck & Mastery Analytics (6 cols) -->
         <div class="lg:col-span-6 bento-card p-6 space-y-4">
           <div class="flex justify-between items-center pb-3 border-b-2 border-zinc-200">
             <div class="flex items-center gap-2">
@@ -427,86 +541,137 @@
                 <p class="text-xs text-charcoal-600 font-semibold">SuperMemo algorithm dynamically spacing reviews</p>
               </div>
             </div>
-            <button onclick="window.App.flipCurrentCard()" class="neo-btn px-3 py-1 bg-white text-xs font-bold rounded-full">
-              Flip Card 🔄
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button onclick="window.LearningEngine.prevFlashcard()" class="neo-btn px-2.5 py-1 bg-white text-xs font-black rounded-full">←</button>
+              <span id="flashcard-counter" class="text-xs font-mono font-black">1/4</span>
+              <button onclick="window.LearningEngine.nextFlashcard()" class="neo-btn px-2.5 py-1 bg-white text-xs font-black rounded-full">→</button>
+            </div>
           </div>
 
           <!-- Flashcard View Box -->
-          <div id="flashcard-display-box" class="cursor-pointer" onclick="window.App.flipCurrentCard()">
-            <!-- Dynamic card -->
+          <div id="active-flashcard" class="p-6 rounded-3xl border-3 border-charcoal-900 shadow-neo-lg bg-[#FAF8F5] cursor-pointer min-h-[170px] flex flex-col justify-between select-none" onclick="window.LearningEngine.flipActiveCard()">
+            <div class="flex justify-between items-center text-xs font-black uppercase text-charcoal-600">
+              <span>Topic: <b id="flashcard-topic" class="text-charcoal-900">Eliminasi Kafein</b></span>
+              <span id="flashcard-ef" class="font-mono text-emerald-700">EF: 2.6 • Interval: 6d</span>
+            </div>
+            
+            <div class="my-4 text-center">
+              <h4 id="flashcard-question" class="text-sm sm:text-base font-black text-charcoal-900 leading-snug">
+                Enzim hepar apa yang bertanggung jawab memetabolisme >90% kafein dalam tubuh?
+              </h4>
+              <p id="flashcard-answer" class="hidden text-xs sm:text-sm font-extrabold text-indigo-900 mt-3 p-3 bg-white border border-charcoal-900 rounded-xl">
+                Enzim sitokrom P450 1A2 (CYP1A2) di hati, menghasilkan paraxantina (~84%), teobromina, dan teofilina.
+              </p>
+            </div>
+
+            <div class="text-center text-[11px] font-bold text-charcoal-500">
+              (Click card anywhere to toggle Answer)
+            </div>
           </div>
 
           <!-- Rating Buttons (SM-2 Quality 1, 2, 4, 5) -->
-          <div class="grid grid-cols-4 gap-2 pt-2">
-            <button onclick="window.App.rateCurrentCard(1)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-rose-200 text-charcoal-900 hover:bg-rose-300">
+          <div class="grid grid-cols-4 gap-2 pt-1">
+            <button onclick="window.LearningEngine.rateCurrentCard(1)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-rose-200 text-charcoal-900 hover:bg-rose-300">
               Again (1d)
             </button>
-            <button onclick="window.App.rateCurrentCard(2)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-peachPop-200 text-charcoal-900 hover:bg-peachPop-300">
+            <button onclick="window.LearningEngine.rateCurrentCard(2)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-peachPop-200 text-charcoal-900 hover:bg-peachPop-300">
               Hard (2d)
             </button>
-            <button onclick="window.App.rateCurrentCard(4)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-butter-200 text-charcoal-900 hover:bg-butter-300">
+            <button onclick="window.LearningEngine.rateCurrentCard(4)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-butter-200 text-charcoal-900 hover:bg-butter-300">
               Good (4d)
             </button>
-            <button onclick="window.App.rateCurrentCard(5)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-mint-200 text-charcoal-900 hover:bg-mint-300">
+            <button onclick="window.LearningEngine.rateCurrentCard(5)" class="neo-btn py-2 rounded-2xl text-xs font-black bg-mint-200 text-charcoal-900 hover:bg-mint-300">
               Easy (6d+)
             </button>
           </div>
 
-          <!-- Mastery analytics banner -->
-          <div id="weak-topic-recommendation" class="p-3 bg-lavender-100 border-2 border-charcoal-900 rounded-2xl text-xs font-bold text-charcoal-900">
-            Analyzing topic mastery retention...
+          <!-- Per-Topic Mastery Breakdown -->
+          <div class="pt-2">
+            <span class="text-xs font-black uppercase text-charcoal-700 block mb-2">Topic Retention Levels</span>
+            <div id="learning-mastery-list" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Saved Quizzes -->
+          <div class="pt-2">
+            <span class="text-xs font-black uppercase text-charcoal-700 block mb-2">Practice Quizzes</span>
+            <div id="learning-quiz-list" class="space-y-2">
+              <!-- Dynamically populated -->
+            </div>
           </div>
         </div>
 
-        <!-- Document AI Study Assistant & RAG (6 cols) -->
+        <!-- Document AI Study Assistant & Multi-Doc Manager (6 cols) -->
         <div class="lg:col-span-6 bento-card p-6 space-y-4 bg-butter-100/30">
           <div class="flex justify-between items-center pb-3 border-b-2 border-zinc-200">
             <div class="flex items-center gap-2">
               <span class="text-2xl">🤖</span>
               <div>
                 <h3 class="text-lg font-black text-charcoal-900">Grounded AI Study Assistant</h3>
-                <p class="text-xs text-charcoal-600 font-semibold">Upload PDF/TXT notes or ask research questions</p>
+                <p class="text-xs text-charcoal-600 font-semibold">Multi-document RAG with PDF, Word DOCX, & TXT support</p>
               </div>
             </div>
-            <label class="neo-btn px-3 py-1 bg-white hover:bg-zinc-100 text-xs font-black rounded-full cursor-pointer">
-              <span>📄 Upload Notes</span>
-              <input type="file" id="ai-doc-upload" accept=".pdf,.txt,.md" class="hidden" onchange="const f = this.files[0]; if(!f) return; if(f.name.endsWith('.pdf')){ window.LearningEngine.extractTextFromPDF(f).then(txt => { window.LearningEngine.indexDocument(txt, f.name); alert('Extracted PDF and indexed for Grounded Q&A!'); }); } else { const r = new FileReader(); r.onload = (e) => { window.LearningEngine.indexDocument(e.target.result, f.name); alert('Notes indexed for Grounded Q&A!'); }; r.readAsText(f); }" />
-            </label>
+            <span id="ai-assistant-badge" class="text-[10px] font-black px-2.5 py-0.5 rounded-full border border-charcoal-900 bg-mint-200 text-charcoal-900">
+              Ready
+            </span>
           </div>
 
-          <!-- Quick AI Action Pills -->
-          <div class="flex flex-wrap gap-2">
-            <button onclick="window.LearningEngine.askStudyAssistant(document.getElementById('ai-query-input').value, 'summarize').then(res => document.getElementById('ai-answer-box').innerHTML = res.answer)" class="neo-btn px-2.5 py-1 rounded-full text-[11px] font-black bg-white hover:bg-butter-200 text-charcoal-900">
-              📌 Summarize
-            </button>
-            <button onclick="window.LearningEngine.askStudyAssistant(document.getElementById('ai-query-input').value, 'explain_simple').then(res => document.getElementById('ai-answer-box').innerHTML = res.answer)" class="neo-btn px-2.5 py-1 rounded-full text-[11px] font-black bg-white hover:bg-mint-200 text-charcoal-900">
-              💡 Explain Simply
-            </button>
-            <button onclick="window.LearningEngine.askStudyAssistant(document.getElementById('ai-query-input').value, 'flashcards').then(res => document.getElementById('ai-answer-box').innerHTML = res.answer)" class="neo-btn px-2.5 py-1 rounded-full text-[11px] font-black bg-white hover:bg-lavender-200 text-charcoal-900">
-              ✨ Make Flashcards
-            </button>
+          <!-- Document Upload Box -->
+          <div class="p-3 bg-white rounded-2xl border-2 border-charcoal-900 shadow-neo-sm space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-black text-charcoal-900">Indexed Course Notes:</span>
+              <span id="docs-count-badge" class="text-[10px] font-mono font-bold bg-skyPop-100 px-2 py-0.5 rounded-full border border-charcoal-900">1 indexed</span>
+            </div>
+            
+            <div id="uploaded-docs-list" class="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+              <!-- Document chips -->
+            </div>
+
+            <div class="flex items-center gap-2 pt-1 border-t border-zinc-100">
+              <label class="neo-btn px-3 py-1.5 bg-mint-200 hover:bg-mint-300 text-xs font-black rounded-full cursor-pointer flex items-center gap-1.5">
+                <span>📁 Upload PDF / DOCX / Notes</span>
+                <input type="file" id="doc-file-upload" accept=".pdf,.docx,.txt,.md" class="hidden" />
+              </label>
+              <div id="doc-upload-status" class="hidden text-[11px] font-bold text-charcoal-700"></div>
+            </div>
+          </div>
+
+          <!-- 6 Core AI Action Selector -->
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-charcoal-700">Assistant Task:</span>
+            <select id="ai-assistant-action" class="flex-1 bg-white border-2 border-charcoal-900 rounded-xl px-2.5 py-1.5 text-xs font-bold text-charcoal-900">
+              <option value="qa">Ask My Notes (Grounded Q&A with Citations)</option>
+              <option value="summarize">Summarize Notes (Executive Study Summary)</option>
+              <option value="explain_simple">Explain Simply (ELI10 Analogy)</option>
+              <option value="flashcards">Generate Flashcards (Auto-saves to SM-2 Deck)</option>
+              <option value="practice_questions">Generate Practice Questions (MCQ, TF, Short)</option>
+              <option value="adaptive_mode">Adaptive Diagnostic (Target Weakest Topic)</option>
+            </select>
           </div>
 
           <!-- Question Input -->
           <div class="flex gap-2">
             <input
-              id="ai-query-input"
+              id="ai-assistant-input"
               type="text"
-              placeholder="e.g. How does caffeine affect adenosine receptors?"
+              placeholder="e.g. Mechanism of caffeine CYP1A2 elimination..."
               class="flex-1 bg-white border-2 border-charcoal-900 rounded-2xl px-3.5 py-2 text-xs font-semibold text-charcoal-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
             <button
-              onclick="const q = document.getElementById('ai-query-input').value; if(!q) return; window.LearningEngine.askStudyAssistant(q, 'qa').then(res => { document.getElementById('ai-answer-box').innerHTML = res.answer; });"
+              id="ai-assistant-send-btn"
               class="neo-btn px-4 py-2 bg-butter-300 text-charcoal-900 rounded-full font-black text-xs"
             >
-              Ask
+              Run AI
             </button>
           </div>
 
+          <!-- Citations Row -->
+          <div id="ai-assistant-citations" class="hidden flex flex-wrap gap-1.5 text-xs"></div>
+
           <!-- Output Box -->
-          <div id="ai-answer-box" class="p-4 bg-white rounded-2xl border-2 border-charcoal-900 shadow-neo min-h-[140px] max-h-[220px] overflow-y-auto text-xs text-charcoal-900 font-semibold leading-relaxed">
-            Upload course notes or type a study query above. Answers are grounded in your materials with instant citations!
+          <div id="ai-assistant-output" class="p-4 bg-white rounded-2xl border-2 border-charcoal-900 shadow-neo min-h-[160px] max-h-[260px] overflow-y-auto text-xs text-charcoal-900 font-semibold leading-relaxed">
+            Upload course notes above or choose an AI task to study with grounded, citation-backed intelligence.
           </div>
         </div>
 
@@ -514,7 +679,7 @@
 
     </section>
 
-    <!-- ================= VIEW 4: CAFFEINE & FOCUS LAB (PRESERVED & ENHANCED) ================= -->
+    <!-- ================= VIEW 4: CAFFEINE & FOCUS LAB ================= -->
     <section id="view-caffeine" class="app-view hidden space-y-6">
       
       <!-- Caffeine Absorption Kick-in Countdown Banner -->
@@ -556,10 +721,10 @@
         </div>
       </div>
 
-      <!-- Main Caffeine & Pomodoro Bento Row -->
+      <!-- Main Caffeine & Focus Bento Row -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-        <!-- Caffeine Pharmacokinetics Curve (7 cols) -->
+        <!-- Caffeine Pharmacokinetics Curve & Intake (7 cols) -->
         <div class="lg:col-span-7 bento-card p-6 sm:p-7 space-y-5">
           <div class="flex justify-between items-center pb-4 border-b-2 border-zinc-200">
             <div>
@@ -575,10 +740,9 @@
           <!-- Metrics Row -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="bg-butter-100 border-2 border-charcoal-900 rounded-2xl p-4 shadow-neo">
-              <span class="text-[11px] font-black uppercase text-charcoal-700">Today's Intake</span>
+              <span class="text-[11px] font-black uppercase text-charcoal-700">Today's Cumulative Intake</span>
               <div class="flex items-baseline gap-2 mt-1">
                 <span id="caffeine-counter" class="text-4xl font-black text-charcoal-900 font-mono">0</span>
-                <span class="text-xl font-black text-amber-600">mg</span>
               </div>
               <p id="status-tip" class="text-[11px] text-charcoal-600 font-semibold mt-1">&lt;200mg: Alertness & Working Memory</p>
             </div>
@@ -603,10 +767,15 @@
           <!-- Quick Drink Logging Presets -->
           <div>
             <div class="flex justify-between items-center mb-3">
-              <span class="text-xs font-black uppercase text-charcoal-700">Quick Log Beverage</span>
-              <button onclick="document.getElementById('custom-drink-modal').classList.remove('hidden'); document.getElementById('custom-drink-modal').classList.add('flex');" class="neo-btn px-3 py-1 bg-lavender-200 text-xs font-black rounded-full">
-                + Custom Drink
-              </button>
+              <span class="text-xs font-black uppercase text-charcoal-700">Log Your Beverage</span>
+              <div class="flex gap-2">
+                <button onclick="window.App.resetCaffeineLogs()" class="neo-btn px-2.5 py-1 bg-white hover:bg-rose-50 text-[11px] font-bold rounded-full text-charcoal-700">
+                  Reset Log
+                </button>
+                <button onclick="window.App.openCustomDrinkModal()" class="neo-btn px-3 py-1 bg-lavender-200 text-xs font-black rounded-full">
+                  + Custom Drink
+                </button>
+              </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <button onclick="window.App.addDrink('Espresso / Americano', 100)" class="drink-preset-btn p-3 rounded-2xl bg-butter-200 border-2 border-charcoal-900 shadow-neo font-black text-xs text-charcoal-900 text-left hover:-translate-y-0.5 transition-all">
@@ -626,9 +795,60 @@
 
           <!-- Consumption Timeline -->
           <div class="pt-2">
-            <span class="text-xs font-black uppercase text-charcoal-700 block mb-2">Today's Intake Log</span>
+            <span class="text-xs font-black uppercase text-charcoal-700 block mb-2">Today's Drink Log</span>
             <div id="drinks-log-container" class="space-y-2 max-h-36 overflow-y-auto pr-1"></div>
           </div>
+
+          <!-- MOVED HYDRATION TRACKER (NOW NEXT TO CAFFEINE METABOLISM) -->
+          <div class="pt-4 border-t-2 border-zinc-200 space-y-3 bg-skyPop-100/30 p-4 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm">
+            <div class="flex justify-between items-center">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">💧</span>
+                <div>
+                  <h4 class="text-sm font-black text-charcoal-900">Hydration Balance</h4>
+                  <p class="text-[10px] text-charcoal-600 font-bold">1 glass per 100mg caffeine counters diuresis & preserves cognitive focus</p>
+                </div>
+              </div>
+              <span id="hydration-pct-display" class="font-mono font-black text-sm text-skyPop-500 bg-white px-2 py-0.5 rounded-full border border-charcoal-900">
+                0%
+              </span>
+            </div>
+
+            <div class="flex items-baseline gap-2">
+              <span id="hydration-current-ml" class="font-mono font-black text-2xl text-charcoal-900">0 ml</span>
+              <span class="text-xs font-bold text-charcoal-600">/ <span id="hydration-target-ml">2500 ml</span> Goal</span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="w-full h-3 rounded-full bg-zinc-200 border-2 border-charcoal-900 overflow-hidden">
+              <div id="hydration-progress-bar" class="h-full bg-skyPop-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
+            </div>
+
+            <p id="hydration-status-desc" class="text-xs font-bold text-charcoal-700">
+              Maintain steady sips during focus sprints.
+            </p>
+
+            <!-- Quick Log Water Buttons -->
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="window.CaffeineModel.addWater(150)" class="neo-btn px-3 py-1 bg-white hover:bg-skyPop-100 text-xs font-black rounded-full text-charcoal-900">
+                +150 ml (Cup)
+              </button>
+              <button onclick="window.CaffeineModel.addWater(250)" class="neo-btn px-3 py-1 bg-skyPop-200 hover:bg-skyPop-300 text-xs font-black rounded-full text-charcoal-900">
+                +250 ml (Glass)
+              </button>
+              <button onclick="window.CaffeineModel.addWater(500)" class="neo-btn px-3 py-1 bg-white hover:bg-skyPop-100 text-xs font-black rounded-full text-charcoal-900">
+                +500 ml (Bottle)
+              </button>
+              <button onclick="window.CaffeineModel.resetWaterToday()" class="neo-btn px-2.5 py-1 bg-white hover:bg-rose-50 text-[11px] font-bold rounded-full text-charcoal-600">
+                Reset
+              </button>
+            </div>
+
+            <div id="hydration-recent-logs" class="flex gap-2 flex-wrap pt-1">
+              <!-- Recent water logs -->
+            </div>
+          </div>
+
         </div>
 
         <!-- Pomodoro Focus Session & Soundtrack Hub (5 cols) -->
@@ -641,45 +861,131 @@
                 <span class="text-xl">⏱️</span>
                 <h3 class="text-lg font-black text-charcoal-900">Focus Session</h3>
               </div>
-              <span id="timer-state-label" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-white border border-charcoal-900 shadow-neo-sm">Ready</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-white border border-charcoal-900 shadow-neo-sm">25:00 Pomodoro</span>
+            </div>
+
+            <!-- Active Pinned Task display -->
+            <div class="p-3 bg-butter-50 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm">
+              <span class="text-[10px] font-black uppercase text-charcoal-600 block">Active Study Objective:</span>
+              <p id="pomo-pinned-task" class="text-xs font-black text-charcoal-900 truncate mt-0.5">🎯 No task pinned. Choose one in the Study Planner!</p>
             </div>
 
             <!-- Digital Clock Display -->
-            <div class="py-4 text-center">
-              <span id="timer-display" class="font-mono text-5xl font-black text-charcoal-900">25:00</span>
+            <div class="py-3 text-center">
+              <span id="pomodoro-timer-display" class="font-mono text-5xl font-black text-charcoal-900">25:00</span>
               <p class="text-xs font-black text-amber-600 uppercase tracking-widest mt-1">Deep Work Sprint</p>
             </div>
 
             <!-- Timer Controls -->
             <div class="flex items-center gap-2">
-              <button id="start-focus-btn" onclick="let s=25*60; clearInterval(window.timerInt); window.timerInt=setInterval(()=>{if(s<=0){clearInterval(window.timerInt); window.App.playBellChime(); alert('Focus session complete!'); return;} s--; const m=Math.floor(s/60); const sec=s%60; document.getElementById('timer-display').textContent=`${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;},1000);" class="neo-btn flex-1 py-2.5 bg-butter-300 text-charcoal-900 font-black rounded-full text-xs">
+              <button id="timer-start-btn" onclick="window.App.startFocusTimer()" class="neo-btn flex-1 py-2.5 bg-butter-300 text-charcoal-900 font-black rounded-full text-xs">
                 Start Focus ▶
               </button>
-              <button id="pause-timer-btn" onclick="clearInterval(window.timerInt);" class="neo-btn flex-1 py-2.5 bg-white text-charcoal-900 font-extrabold rounded-full text-xs">
+              <button id="timer-pause-btn" onclick="window.App.pauseFocusTimer()" class="neo-btn flex-1 py-2.5 bg-white text-charcoal-900 font-extrabold rounded-full text-xs">
                 Pause ⏸
               </button>
-              <button id="reset-timer-btn" onclick="clearInterval(window.timerInt); document.getElementById('timer-display').textContent='25:00';" class="neo-btn p-2.5 bg-white text-charcoal-900 font-black rounded-full text-xs">
+              <button id="timer-reset-btn" onclick="window.App.resetFocusTimer(25)" class="neo-btn p-2.5 bg-white text-charcoal-900 font-black rounded-full text-xs">
                 Reset
               </button>
             </div>
+          </div>
 
-            <!-- Brown Noise Offline Toggle -->
-            <div class="pt-3 border-t-2 border-zinc-200 flex items-center justify-between">
-              <span class="text-xs font-black text-charcoal-700">Offline Brown Noise:</span>
-              <div class="flex items-center gap-2">
-                <button id="brown-noise-toggle-btn" onclick="window.App.toggleBrownNoise()" class="neo-btn px-3 py-1 rounded-full text-xs font-black bg-white text-charcoal-900">
-                  <span id="noise-btn-text">OFF</span>
+          <!-- Functional Study Soundtracks (Spotify & Search) -->
+          <div class="bento-card p-5 space-y-4">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-black uppercase text-charcoal-700">Study Soundtracks (Spotify Hub)</span>
+              <span id="spotify-active-title" class="text-[10px] font-bold text-charcoal-600 truncate max-w-[140px]">Deep Focus</span>
+            </div>
+
+            <!-- 7 Curated Playlist Category Switcher -->
+            <div id="spotify-categories-container" class="flex gap-1.5 overflow-x-auto pb-1.5">
+              <!-- Dynamically populated category buttons -->
+            </div>
+
+            <!-- Embedded Spotify Player -->
+            <div class="rounded-2xl overflow-hidden border-2 border-charcoal-900 shadow-neo">
+              <iframe
+                id="spotify-player-iframe"
+                style="border-radius:12px"
+                src="https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ?utm_source=generator"
+                width="100%"
+                height="152"
+                frameBorder="0"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+              ></iframe>
+            </div>
+
+            <p id="spotify-playlist-desc" class="text-[11px] text-charcoal-600 font-bold leading-relaxed">
+              Atmospheric ambient & calm drone soundscapes to encourage deep work.
+            </p>
+
+            <!-- Custom Playlist URL Input -->
+            <div class="space-y-1.5 pt-2 border-t border-zinc-200">
+              <label class="text-[10px] font-black uppercase text-charcoal-700 block">Custom Spotify Playlist URL:</label>
+              <div class="flex gap-2">
+                <input
+                  id="spotify-custom-url-input"
+                  type="text"
+                  placeholder="Paste Spotify playlist/album link..."
+                  class="flex-1 bg-white border-2 border-charcoal-900 rounded-xl px-2.5 py-1.5 text-xs font-bold text-charcoal-900 focus:outline-none"
+                />
+                <button id="spotify-load-btn" class="neo-btn px-3 py-1.5 bg-mint-300 text-charcoal-900 text-xs font-black rounded-xl">
+                  Load
                 </button>
-                <input id="noise-volume-slider" type="range" min="0" max="1" step="0.05" value="0.3" class="w-16 accent-amber-500 h-1.5" />
               </div>
+            </div>
+
+            <!-- Search Redirect Option -->
+            <div class="flex gap-2 pt-1">
+              <input
+                id="spotify-search-input"
+                type="text"
+                placeholder="Search songs on Spotify..."
+                class="flex-1 bg-white border-2 border-charcoal-900 rounded-xl px-2.5 py-1.5 text-xs font-bold text-charcoal-900 focus:outline-none"
+              />
+              <button id="spotify-search-btn" class="neo-btn px-3 py-1.5 bg-skyPop-200 text-charcoal-900 text-xs font-black rounded-xl">
+                Search ↗
+              </button>
+            </div>
+
+            <div id="spotify-status-message" class="hidden"></div>
+
+            <div class="p-2.5 bg-zinc-50 rounded-xl border border-zinc-200 text-[10px] text-charcoal-600 font-semibold leading-relaxed">
+              💡 <b>Playback note:</b> Spotify embeds play 30s previews unless you are logged into Spotify in your browser. Log in on open.spotify.com to enjoy full-track playback!
             </div>
           </div>
 
-          <!-- Embedded Spotify Player -->
-          <div class="bento-card p-5 space-y-3">
-            <span class="text-xs font-black uppercase text-charcoal-700 block">Study Soundtracks</span>
-            <div class="rounded-2xl overflow-hidden border-2 border-charcoal-900 shadow-neo">
-              <iframe id="spotify-embed-frame" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/37i9dQZF1DXdLEN7aqioXM?utm_source=generator" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+          <!-- 12-Sound Pure Web Audio Ambient Library -->
+          <div class="bento-card p-5 space-y-4 bg-butter-50/50">
+            <div class="flex justify-between items-center pb-2 border-b-2 border-zinc-200">
+              <div>
+                <h4 class="text-xs font-black uppercase text-charcoal-700">Soothing Ambient Sound Library</h4>
+                <p class="text-[10px] text-charcoal-500 font-bold">12 pure Web Audio algorithms • Dual-sound mixing</p>
+              </div>
+              <!-- Master Volume -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold">Master:</span>
+                <input id="soundscape-master-vol" type="range" min="0" max="1" step="0.05" value="0.7" class="w-16 accent-amber-500 h-1.5" />
+              </div>
+            </div>
+
+            <!-- Sleep Timer Row -->
+            <div class="flex items-center justify-between text-xs font-bold text-charcoal-700">
+              <span>Sleep Timer:</span>
+              <div class="flex items-center gap-1">
+                <button data-min="15" class="sleep-timer-btn neo-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-charcoal-800">15m</button>
+                <button data-min="30" class="sleep-timer-btn neo-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-charcoal-800">30m</button>
+                <button data-min="45" class="sleep-timer-btn neo-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-charcoal-800">45m</button>
+                <button data-min="60" class="sleep-timer-btn neo-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-charcoal-800">60m</button>
+                <button data-min="0" class="sleep-timer-btn neo-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-charcoal-800">Off</button>
+              </div>
+              <span id="sleep-timer-display" class="hidden text-[10px] font-mono font-black text-amber-700">--:--</span>
+            </div>
+
+            <!-- 12 Soundcards Grid -->
+            <div id="soundscape-grid" class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+              <!-- Dynamically populated from window.Soundscapes.sounds -->
             </div>
           </div>
 
@@ -696,20 +1002,12 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-2 border-zinc-200">
           <div>
             <h2 class="text-2xl font-black text-charcoal-900">Brain Gym Cognitive Lab</h2>
-            <p class="text-xs text-charcoal-600 font-semibold">Scientifically designed micro-games to benchmark working memory and alertness</p>
+            <p class="text-xs text-charcoal-600 font-semibold">6 scientific mini-games to benchmark working memory, reaction speed, and alertness</p>
           </div>
 
-          <!-- Game Selector Tabs -->
-          <div class="flex gap-2">
-            <button onclick="window.BrainGym.renderReactionGame()" class="neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-butter-300 text-charcoal-900">
-              ⚡ Reaction Challenge
-            </button>
-            <button onclick="window.BrainGym.renderMemoryGame()" class="neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white hover:bg-zinc-100 text-charcoal-900">
-              🧠 Memory Match
-            </button>
-            <button onclick="window.BrainGym.renderFocusGrid()" class="neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white hover:bg-zinc-100 text-charcoal-900">
-              🎯 Schulte Grid
-            </button>
+          <!-- Game Selector Tabs (6 Games) -->
+          <div id="brain-gym-tabs" class="flex gap-2 flex-wrap">
+            <!-- Dynamically populated -->
           </div>
         </div>
 
@@ -717,131 +1015,301 @@
         <div id="brain-gym-screen" class="bg-[#FAF8F5] rounded-3xl border-2 border-charcoal-900 shadow-inner min-h-[360px] flex items-center justify-center">
           <!-- Game dynamically loaded -->
         </div>
+
+        <!-- Performance History Table -->
+        <div class="pt-4 border-t-2 border-zinc-200">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-black uppercase text-charcoal-700">Cognitive Session History</span>
+            <span class="text-[10px] text-charcoal-500 font-bold">Personal benchmarks saved locally</span>
+          </div>
+          <div class="overflow-x-auto rounded-2xl border-2 border-charcoal-900 bg-white">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-zinc-100 border-b-2 border-charcoal-900 font-black">
+                <tr>
+                  <th class="p-2.5">Game</th>
+                  <th class="p-2.5">Score / Metric</th>
+                  <th class="p-2.5">Accuracy</th>
+                  <th class="p-2.5">Time</th>
+                </tr>
+              </thead>
+              <tbody id="brain-gym-history-table">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
     </section>
 
-    <!-- ================= VIEW 6: WELLNESS & WRAPPED ================= -->
+    <!-- ================= VIEW 6: MY STUDY INSIGHTS (REPLACED WRAPPED) ================= -->
     <section id="view-wellness" class="app-view hidden space-y-6">
       
+      <!-- Top Analytics Header & Date Range Selector -->
+      <div class="bento-card p-6 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-black uppercase text-charcoal-600">Personal Study Intelligence</span>
+          <h2 class="text-2xl font-black text-charcoal-900">My Study Insights & Analytics</h2>
+          <p class="text-xs text-charcoal-600 font-semibold mt-0.5">Real data-driven insights computed from your completed sessions and tasks</p>
+        </div>
+
+        <!-- Date Range Filter Buttons -->
+        <div class="flex items-center gap-2">
+          <button data-range="7d" class="analytics-range-btn neo-btn px-3 py-1 rounded-full text-xs font-black bg-butter-300 text-charcoal-900 border-2 border-charcoal-900 shadow-neo-sm">
+            Last 7 Days
+          </button>
+          <button data-range="30d" class="analytics-range-btn neo-btn px-3 py-1 rounded-full text-xs font-bold bg-white hover:bg-zinc-100 text-charcoal-700 border-2 border-charcoal-900 shadow-neo-sm">
+            Last 30 Days
+          </button>
+          <button data-range="all" class="analytics-range-btn neo-btn px-3 py-1 rounded-full text-xs font-bold bg-white hover:bg-zinc-100 text-charcoal-700 border-2 border-charcoal-900 shadow-neo-sm">
+            All Time
+          </button>
+        </div>
+      </div>
+
+      <!-- Real Study Metrics Row (5 Cards) -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        <div class="bento-card p-4 bg-butter-100">
+          <span class="text-[10px] font-black uppercase text-charcoal-600">Total Study Time</span>
+          <div id="analytics-total-hours" class="font-mono font-black text-2xl text-charcoal-900 mt-1">0 hrs</div>
+        </div>
+        <div class="bento-card p-4 bg-mint-100">
+          <span class="text-[10px] font-black uppercase text-charcoal-600">Completed Tasks</span>
+          <div id="analytics-completed-tasks" class="font-mono font-black text-2xl text-charcoal-900 mt-1">0</div>
+        </div>
+        <div class="bento-card p-4 bg-skyPop-100">
+          <span class="text-[10px] font-black uppercase text-charcoal-600">Focus Sessions</span>
+          <div id="analytics-focus-sessions" class="font-mono font-black text-2xl text-charcoal-900 mt-1">0</div>
+        </div>
+        <div class="bento-card p-4 bg-lavender-100">
+          <span class="text-[10px] font-black uppercase text-charcoal-600">Current Streak</span>
+          <div id="analytics-streak-days" class="font-mono font-black text-2xl text-charcoal-900 mt-1">5 days</div>
+        </div>
+        <div class="bento-card p-4 bg-peachPop-100 col-span-2 sm:col-span-1">
+          <span class="text-[10px] font-black uppercase text-charcoal-600">Daily Average</span>
+          <div id="analytics-avg-daily" class="font-mono font-black text-2xl text-charcoal-900 mt-1">0 min/day</div>
+        </div>
+      </div>
+
+      <!-- Charts Row (Subject Distribution & Productivity Trends) -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        <!-- Daily Wellness Check-in Form (6 cols) -->
+        <!-- Subject Distribution Doughnut Chart (6 cols) -->
         <div class="lg:col-span-6 bento-card p-6 space-y-4">
-          <div class="flex items-center gap-2 pb-3 border-b-2 border-zinc-200">
-            <span class="text-2xl">🌿</span>
-            <h3 class="text-lg font-black text-charcoal-900">Daily Wellness Check-in</h3>
+          <div class="flex justify-between items-center pb-2 border-b-2 border-zinc-200">
+            <div>
+              <h3 class="text-base font-black text-charcoal-900">Study Time by Subject</h3>
+              <p class="text-xs text-charcoal-600 font-semibold">Distribution of focus hours across coursework</p>
+            </div>
+            <span class="text-xl">📊</span>
           </div>
 
-          <form id="wellness-checkin-form" onsubmit="event.preventDefault(); alert('Wellness check-in saved! Focus score refreshed.');">
-            <div class="space-y-3 text-xs font-bold text-charcoal-900">
-              <div>
-                <label class="block mb-1">Sleep Duration: <b id="sleep-h-val">7.5</b> hours</label>
-                <input type="range" min="3" max="12" step="0.5" value="7.5" oninput="document.getElementById('sleep-h-val').textContent=this.value" class="w-full accent-amber-500 h-2 bg-zinc-200 rounded-lg cursor-pointer" />
-              </div>
-              <div class="grid grid-cols-3 gap-3">
-                <div>
-                  <label class="block mb-1">Energy (1-5)</label>
-                  <input type="number" min="1" max="5" value="4" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
-                </div>
-                <div>
-                  <label class="block mb-1">Mood (1-5)</label>
-                  <input type="number" min="1" max="5" value="4" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
-                </div>
-                <div>
-                  <label class="block mb-1">Stress (1-5)</label>
-                  <input type="number" min="1" max="5" value="2" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
-                </div>
-              </div>
-            </div>
-            <button type="submit" class="neo-btn mt-4 w-full py-2.5 bg-mint-300 text-charcoal-900 font-black rounded-full text-xs">
-              Save Daily Check-in ✓
-            </button>
-          </form>
-
-          <!-- Hydration Tracker -->
-          <div class="pt-4 border-t-2 border-zinc-200 flex items-center justify-between">
-            <div>
-              <span class="text-xs font-black uppercase text-charcoal-700">Hydration Balance</span>
-              <p class="text-[11px] text-charcoal-600 font-bold">1 glass per 100mg caffeine counters diuresis.</p>
-            </div>
-            <button onclick="alert('+250ml logged!');" class="neo-btn px-4 py-2 bg-skyPop-200 text-charcoal-900 font-black text-xs rounded-full">
-              +250ml Water 💧
-            </button>
+          <div class="h-64 relative">
+            <canvas id="analyticsSubjectChart"></canvas>
           </div>
         </div>
 
-        <!-- Shareable Learning Wrapped Card (6 cols) -->
-        <div class="lg:col-span-6 bento-card p-6 bg-lavender-100 flex flex-col justify-between space-y-4">
-          <div class="flex justify-between items-center pb-3 border-b-2 border-charcoal-900/10">
-            <span class="text-xs font-black uppercase text-charcoal-900">Learning Wrapped Recap</span>
-            <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white border border-charcoal-900 shadow-neo-sm">Shareable</span>
+        <!-- Weekly Productivity Trend Bar Chart (6 cols) -->
+        <div class="lg:col-span-6 bento-card p-6 space-y-4">
+          <div class="flex justify-between items-center pb-2 border-b-2 border-zinc-200">
+            <div>
+              <h3 class="text-base font-black text-charcoal-900">Daily Study Volume Trend</h3>
+              <p class="text-xs text-charcoal-600 font-semibold">Focus hours logged per active calendar day</p>
+            </div>
+            <span class="text-xl">📈</span>
           </div>
 
-          <div id="wrapped-persona-display" class="p-6 bg-white rounded-3xl border-2 border-charcoal-900 shadow-neo text-center">
-            <!-- Dynamic Persona -->
+          <div class="h-64 relative">
+            <canvas id="analyticsTrendChart"></canvas>
           </div>
+        </div>
 
-          <div class="flex justify-between items-center text-xs font-black text-charcoal-900 pt-2">
-            <span>Unlocked Badges: <b>3 Active</b></span>
-            <button onclick="alert('Recap copied to clipboard!');" class="neo-btn px-3 py-1.5 bg-white text-xs font-black rounded-full">
-              Share Card 🚀
+      </div>
+
+      <!-- Bottom Row: Weakest Topics, Recommendations & Study Journal -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Weakest Topics Diagnostics (4 cols) -->
+        <div class="lg:col-span-4 bento-card p-6 space-y-3 bg-white">
+          <div class="flex items-center gap-2 pb-2 border-b-2 border-zinc-200">
+            <span class="text-xl">⚠️</span>
+            <h4 class="text-sm font-black text-charcoal-900">Weak Topics Flagged</h4>
+          </div>
+          <p class="text-xs text-charcoal-600 font-semibold">Topics below 65% retention requiring SM-2 revision:</p>
+          <div id="analytics-weak-topics" class="space-y-2">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- Automated Weekly Summary & Recommendations (4 cols) -->
+        <div class="lg:col-span-4 bento-card p-6 space-y-3 bg-butter-50">
+          <div class="flex items-center gap-2 pb-2 border-b-2 border-zinc-200">
+            <span class="text-xl">💡</span>
+            <h4 class="text-sm font-black text-charcoal-900">Weekly AI Study Summary</h4>
+          </div>
+          <div id="analytics-automated-summary">
+            <!-- Computed summary -->
+          </div>
+          <div class="pt-2 border-t border-zinc-200">
+            <span class="text-[11px] font-black uppercase text-charcoal-700 block mb-1.5">Actionable Recommendations:</span>
+            <div id="analytics-study-recommendations">
+              <!-- Personalized bullet points -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Study Journal (4 cols) -->
+        <div class="lg:col-span-4 bento-card p-6 space-y-3 bg-white">
+          <div class="flex items-center justify-between pb-2 border-b-2 border-zinc-200">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">📝</span>
+              <h4 class="text-sm font-black text-charcoal-900">Daily Study Journal</h4>
+            </div>
+            <button id="save-journal-btn" class="neo-btn px-3 py-1 bg-mint-300 text-charcoal-900 text-xs font-black rounded-full">
+              Save Entry
             </button>
           </div>
+
+          <div class="space-y-2 text-xs">
+            <div>
+              <label class="font-extrabold text-charcoal-800 block mb-0.5">1. What did I study today?</label>
+              <input id="journal-studied-input" type="text" placeholder="Topics and chapters covered..." class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl px-2.5 py-1.5 font-bold" />
+            </div>
+            <div>
+              <label class="font-extrabold text-charcoal-800 block mb-0.5">2. What did I understand well?</label>
+              <input id="journal-understood-input" type="text" placeholder="Core concepts that clicked..." class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl px-2.5 py-1.5 font-bold" />
+            </div>
+            <div>
+              <label class="font-extrabold text-charcoal-800 block mb-0.5">3. What was difficult or confusing?</label>
+              <input id="journal-difficult-input" type="text" placeholder="Tricky problems, rate constants..." class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl px-2.5 py-1.5 font-bold" />
+            </div>
+            <div>
+              <label class="font-extrabold text-charcoal-800 block mb-0.5">4. What must I review tomorrow?</label>
+              <input id="journal-review-input" type="text" placeholder="Actionable review target..." class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl px-2.5 py-1.5 font-bold" />
+            </div>
+          </div>
+          <div id="journal-feedback" class="hidden"></div>
         </div>
 
       </div>
 
     </section>
 
-    <!-- ================= VIEW 7: SETTINGS & COMMUNITY ================= -->
+    <!-- ================= VIEW 7: STUDY SPOT FINDER ☕ ================= -->
+    <section id="view-cafes" class="app-view hidden space-y-6">
+      
+      <!-- Finder Header & Search Bar -->
+      <div class="bento-card p-6 bg-white space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-black uppercase text-charcoal-600">Location-Based Discovery</span>
+            <h2 class="text-2xl font-black text-charcoal-900">Study Spot Finder ☕</h2>
+            <p class="text-xs text-charcoal-600 font-semibold mt-0.5">Discover verified study-friendly cafes with high-speed Wi-Fi, power outlets, and quiet study zones</p>
+          </div>
+
+          <!-- Search Input -->
+          <div class="flex items-center gap-2">
+            <input
+              id="cafe-search-input"
+              type="text"
+              placeholder="Search café by name or area..."
+              class="w-64 bg-[#FAF8F5] border-2 border-charcoal-900 rounded-2xl px-3.5 py-2 text-xs font-bold text-charcoal-900 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Amenity Filter Buttons -->
+        <div class="flex items-center gap-2 flex-wrap pt-2 border-t border-zinc-100">
+          <span class="text-xs font-black uppercase text-charcoal-700">Filters:</span>
+          <div id="cafe-filters-container" class="flex items-center gap-1.5 flex-wrap">
+            <!-- Filter pills dynamically rendered -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Leaflet Interactive Map Container -->
+      <div class="bento-card p-4 bg-white">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-xs font-black uppercase text-charcoal-700">Interactive Campus Study Map</span>
+          <span class="text-[10px] text-charcoal-500 font-bold">📍 Blue pin: You • ☕ Yellow pins: Study Cafés</span>
+        </div>
+        <div id="cafe-leaflet-map"></div>
+      </div>
+
+      <!-- Café Cards Grid -->
+      <div id="cafe-cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Dynamically rendered from window.StudySpotFinder.cafes -->
+      </div>
+
+    </section>
+
+    <!-- ================= VIEW 8: SETTINGS & PREFERENCES ================= -->
     <section id="view-settings" class="app-view hidden space-y-6">
       
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        <!-- Virtual Study Room Demo (6 cols) -->
-        <div class="lg:col-span-6 bento-card p-6 space-y-4 bg-butter-100/30">
-          <div class="flex items-center gap-2 pb-3 border-b-2 border-zinc-200">
-            <span class="text-2xl">👥</span>
-            <div>
-              <h3 class="text-lg font-black text-charcoal-900">Study With Me (Virtual Room)</h3>
-              <p class="text-xs text-charcoal-600 font-semibold">Peer accountability & shared Pomodoro timer</p>
-            </div>
-          </div>
+        <!-- Personal Study Targets (6 cols) -->
+        <div class="lg:col-span-6 bento-card p-6 space-y-4">
+          <h3 class="text-lg font-black text-charcoal-900 pb-2 border-b-2 border-zinc-200">Study Targets & Goals</h3>
 
-          <div class="p-4 bg-white rounded-2xl border-2 border-charcoal-900 shadow-neo space-y-3">
-            <div class="flex items-center justify-between text-xs font-bold text-charcoal-700">
-              <span>Room: <b>Deep Work Cafe #4</b></span>
-              <span class="text-emerald-700">● 4 Studying Now</span>
+          <div class="space-y-4 text-xs font-bold text-charcoal-900">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <span>Daily Study Goal: <b id="goal-daily-val" class="font-mono text-amber-600">0h</b> / <span id="goal-daily-target">3.5h</span></span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-zinc-200 border-2 border-charcoal-900 overflow-hidden">
+                <div id="goal-daily-bar" class="h-full bg-butter-400 rounded-full" style="width: 0%;"></div>
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="w-9 h-9 rounded-full bg-mint-200 border-2 border-charcoal-900 flex items-center justify-center font-black">KM</span>
-              <span class="w-9 h-9 rounded-full bg-skyPop-200 border-2 border-charcoal-900 flex items-center justify-center font-black">AL</span>
-              <span class="w-9 h-9 rounded-full bg-lavender-200 border-2 border-charcoal-900 flex items-center justify-center font-black">JD</span>
-              <span class="w-9 h-9 rounded-full bg-butter-200 border-2 border-charcoal-900 flex items-center justify-center font-black">+1</span>
+
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <span>Weekly Study Goal: <b id="goal-weekly-val" class="font-mono text-emerald-600">0h</b> / <span id="goal-weekly-target">20h</span></span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-zinc-200 border-2 border-charcoal-900 overflow-hidden">
+                <div id="goal-weekly-bar" class="h-full bg-mint-400 rounded-full" style="width: 0%;"></div>
+              </div>
             </div>
-            <button onclick="alert('Sent cheering reaction to study room! ☕👏');" class="neo-btn w-full py-2 bg-butter-300 text-charcoal-900 font-black text-xs rounded-full">
-              Send Cheering High-Five 👏
-            </button>
+
+            <div class="grid grid-cols-2 gap-3 pt-2">
+              <div>
+                <label class="block mb-1">Study Hours Start</label>
+                <input id="setting-study-start" type="time" value="08:00" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+              </div>
+              <div>
+                <label class="block mb-1">Study Hours End</label>
+                <input id="setting-study-end" type="time" value="21:00" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block mb-1">Daily Water Goal (ml)</label>
+              <input id="setting-water-goal" type="number" step="100" value="2500" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+            </div>
           </div>
         </div>
 
-        <!-- System Settings & Data Controls (6 cols) -->
+        <!-- Pharmacokinetics & Data Controls (6 cols) -->
         <div class="lg:col-span-6 bento-card p-6 space-y-4">
-          <h3 class="text-lg font-black text-charcoal-900 pb-2 border-b-2 border-zinc-200">Preferences & Data</h3>
+          <h3 class="text-lg font-black text-charcoal-900 pb-2 border-b-2 border-zinc-200">Pharmacokinetics & AI Setup</h3>
 
           <div class="space-y-3 text-xs font-bold text-charcoal-900">
             <div>
-              <label class="block mb-1">Caffeine Elimination Half-Life (Hours)</label>
-              <input type="number" step="0.1" value="5.0" onchange="const s = window.DB.get('settings'); s.caffeineHalfLife=parseFloat(this.value); window.DB.set('settings', s);" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2" />
+              <label class="block mb-1">Caffeine Half-Life (Hours)</label>
+              <input id="setting-half-life" type="number" step="0.1" value="5.0" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+              <p class="text-[10px] text-charcoal-500 font-semibold mt-0.5">Average healthy adult half-life is 5.0 hours (range: 3.5 to 7.0 hours).</p>
             </div>
             <div>
-              <label class="block mb-1">AI Assistant API Key (Optional BYOK)</label>
-              <input type="password" placeholder="Leave blank to use Smart Local AI engine" onchange="const s = window.DB.get('settings'); s.apiKey=this.value; window.DB.set('settings', s);" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2" />
+              <label class="block mb-1">Optional BYOK API Key (OpenAI / Gemini)</label>
+              <input id="setting-api-key" type="password" placeholder="Leave empty to use high-quality local student tutor engine" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2 pt-2">
+          <button onclick="window.App.saveSettings()" class="neo-btn w-full py-2.5 bg-butter-300 text-charcoal-900 font-black rounded-full text-xs">
+            Save Preferences ✓
+          </button>
+
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-200">
             <button onclick="window.DB.loadDemo()" class="neo-btn py-2 bg-mint-200 text-charcoal-900 font-black rounded-full text-xs">
               Load Demo Data 🔄
             </button>
@@ -850,8 +1318,8 @@
             </button>
           </div>
 
-          <div class="pt-2">
-            <button onclick="if(confirm('Reset all data?')) window.DB.resetAll();" class="neo-btn w-full py-2 bg-rose-100 hover:bg-rose-200 text-charcoal-900 font-black rounded-full text-xs">
+          <div class="pt-1">
+            <button onclick="if(confirm('Reset all data to empty state?')) window.DB.resetAll();" class="neo-btn w-full py-2 bg-rose-100 hover:bg-rose-200 text-charcoal-900 font-black rounded-full text-xs">
               Full Factory Reset ⚠️
             </button>
           </div>
@@ -864,23 +1332,187 @@
   </main>
 
   <!-- ================= MODAL: CUSTOM DRINK ================= -->
-  <div id="custom-drink-modal" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4">
+  <div id="custom-drink-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
     <div class="bg-white border-3 border-charcoal-900 rounded-3xl p-6 max-w-md w-full shadow-neo-xl space-y-4">
       <div class="flex justify-between items-center">
         <h3 class="text-lg font-black text-charcoal-900">Custom Beverage</h3>
-        <button onclick="document.getElementById('custom-drink-modal').classList.add('hidden')" class="w-7 h-7 rounded-full border border-charcoal-900 font-black flex items-center justify-center">×</button>
+        <button onclick="window.App.closeCustomDrinkModal()" class="w-7 h-7 rounded-full border border-charcoal-900 font-black flex items-center justify-center">×</button>
       </div>
-      <form onsubmit="event.preventDefault(); const name = document.getElementById('cm-name').value; const mg = document.getElementById('cm-mg').value; window.App.addDrink(name, mg); document.getElementById('custom-drink-modal').classList.add('hidden');">
-        <input id="cm-name" type="text" required placeholder="Drink Name (e.g. Nitro Cold Brew)" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2.5 text-xs font-bold mb-3" />
+      <form onsubmit="event.preventDefault(); window.App.submitCustomDrink();">
+        <input id="custom-drink-name" type="text" required placeholder="Drink Name (e.g. Nitro Cold Brew)" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2.5 text-xs font-bold mb-3" />
         <div class="flex justify-between items-center text-xs font-black mb-1">
           <span>Caffeine mg:</span>
-          <span id="cm-mg-label" class="font-mono text-amber-600">120 mg</span>
+          <span id="custom-drink-mg-label" class="font-mono text-amber-600">120 mg</span>
         </div>
-        <input id="cm-mg" type="range" min="10" max="350" value="120" oninput="document.getElementById('cm-mg-label').textContent = this.value + ' mg'" class="w-full accent-amber-500 mb-4" />
+        <input id="custom-drink-mg" type="range" min="10" max="350" value="120" oninput="document.getElementById('custom-drink-mg-label').textContent = this.value + ' mg'" class="w-full accent-amber-500 mb-3" />
+        <input id="custom-drink-time" type="hidden" />
         <button type="submit" class="neo-btn w-full py-2.5 bg-butter-300 text-charcoal-900 font-black rounded-full text-xs">
           Add to Log
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CUSTOM SUBJECT ================= -->
+  <div id="add-subject-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
+    <div class="bg-white border-3 border-charcoal-900 rounded-3xl p-6 max-w-md w-full shadow-neo-xl space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-black text-charcoal-900">Create Custom Subject</h3>
+        <button onclick="window.StudyPlanner.closeAddSubjectModal()" class="w-7 h-7 rounded-full border border-charcoal-900 font-black flex items-center justify-center">×</button>
+      </div>
+      <div class="space-y-3 text-xs font-bold text-charcoal-900">
+        <div>
+          <label class="block mb-1">Subject Name:</label>
+          <input id="new-sub-name" type="text" placeholder="e.g. Neurofarmakologi" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+        </div>
+        <div>
+          <label class="block mb-1">Subject Code:</label>
+          <input id="new-sub-code" type="text" placeholder="e.g. FAR401" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block mb-1">Card Color:</label>
+            <select id="new-sub-color" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold">
+              <option value="#FEF08A">Butter Yellow</option>
+              <option value="#BBF7D0">Mint Green</option>
+              <option value="#BAE6FD">Sky Blue</option>
+              <option value="#E9D5FF">Lavender</option>
+              <option value="#FED7AA">Peach Coral</option>
+            </select>
+          </div>
+          <div>
+            <label class="block mb-1">Icon Emoji:</label>
+            <select id="new-sub-icon" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold">
+              <option value="💊">💊 Capsule</option>
+              <option value="🧪">🧪 Test Tube</option>
+              <option value="🌿">🌿 Botanical</option>
+              <option value="🔬">🔬 Microscope</option>
+              <option value="📚">📚 Book</option>
+              <option value="💻">💻 Laptop</option>
+              <option value="📊">📊 Chart</option>
+            </select>
+          </div>
+        </div>
+        <button onclick="window.StudyPlanner.saveNewSubject()" class="neo-btn w-full py-2.5 bg-mint-300 text-charcoal-900 font-black rounded-full text-xs mt-2">
+          Save Subject ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: EDIT TASK ================= -->
+  <div id="edit-task-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
+    <div class="bg-white border-3 border-charcoal-900 rounded-3xl p-6 max-w-md w-full shadow-neo-xl space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-black text-charcoal-900">Edit Task Assignment</h3>
+        <button onclick="window.StudyPlanner.closeEditTaskModal()" class="w-7 h-7 rounded-full border border-charcoal-900 font-black flex items-center justify-center">×</button>
+      </div>
+      <div class="space-y-3 text-xs font-bold text-charcoal-900">
+        <div>
+          <label class="block mb-1">Task Title:</label>
+          <input id="edit-task-title" type="text" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+        </div>
+        <div>
+          <label class="block mb-1">Subject:</label>
+          <select id="edit-task-subject-select" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block mb-1">Due Date:</label>
+            <input id="edit-task-deadline" type="date" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+          </div>
+          <div>
+            <label class="block mb-1">Duration (m):</label>
+            <input id="edit-task-duration" type="number" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block mb-1">Importance (1-5):</label>
+            <input id="edit-task-importance" type="number" min="1" max="5" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+          </div>
+          <div>
+            <label class="block mb-1">Difficulty (1-5):</label>
+            <input id="edit-task-difficulty" type="number" min="1" max="5" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold" />
+          </div>
+        </div>
+        <button onclick="window.StudyPlanner.saveEditedTask()" class="neo-btn w-full py-2.5 bg-butter-300 text-charcoal-900 font-black rounded-full text-xs mt-2">
+          Update Task ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SMART BREAK SUGGESTIONS ================= -->
+  <div id="smart-break-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
+    <div class="bg-white border-3 border-charcoal-900 rounded-3xl p-6 max-w-lg w-full shadow-neo-xl space-y-4 text-center">
+      <div class="flex justify-between items-center">
+        <span class="text-xs font-black uppercase text-charcoal-700">Sprint Finished 🎉</span>
+        <button onclick="window.StudyTools.closeBreakModal()" class="w-7 h-7 rounded-full border border-charcoal-900 font-black flex items-center justify-center">×</button>
+      </div>
+
+      <div class="w-16 h-16 rounded-full bg-mint-200 border-2 border-charcoal-900 shadow-neo mx-auto flex items-center justify-center text-3xl">
+        🧘
+      </div>
+      <h3 class="text-xl font-black text-charcoal-900">25m Focus Sprint Completed!</h3>
+      <p class="text-xs text-charcoal-600 font-bold max-w-sm mx-auto">
+        Your brain needs synaptic recovery to consolidate memories and prevent mental fatigue. Choose a quick recovery exercise:
+      </p>
+
+      <div class="grid grid-cols-3 gap-3 text-left">
+        <div class="p-3 bg-butter-100 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm">
+          <span class="text-lg">👀</span>
+          <h5 class="text-xs font-black text-charcoal-900 mt-1">20-20-20 Rule</h5>
+          <p class="text-[10px] text-charcoal-700 font-semibold mt-1">Look at an object 20 feet away for 20 seconds to relax ciliary eye muscles.</p>
+        </div>
+        <div class="p-3 bg-skyPop-100 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm">
+          <span class="text-lg">🤸</span>
+          <h5 class="text-xs font-black text-charcoal-900 mt-1">Desk Stretches</h5>
+          <p class="text-[10px] text-charcoal-700 font-semibold mt-1">Shoulder shrugs, neck rolls, and spinal twists to restore circulation.</p>
+        </div>
+        <div class="p-3 bg-lavender-100 rounded-2xl border-2 border-charcoal-900 shadow-neo-sm cursor-pointer hover:bg-lavender-200 transition-all" onclick="window.StudyTools.startBreathingGuide()">
+          <span class="text-lg">🌬️</span>
+          <h5 class="text-xs font-black text-charcoal-900 mt-1">4-7-8 Breathing</h5>
+          <p class="text-[10px] text-charcoal-700 font-semibold mt-1">Click to trigger animated parasympathetic vagal stimulation guide.</p>
+        </div>
+      </div>
+
+      <!-- Guided Breathing Widget -->
+      <div id="breathing-guide-display" class="hidden py-4 space-y-3 bg-zinc-50 rounded-2xl border-2 border-charcoal-900">
+        <div id="breathing-circle" class="w-24 h-24 rounded-full border-3 border-charcoal-900 bg-mint-200 mx-auto flex items-center justify-center font-black text-xs">
+          Breathe
+        </div>
+        <p id="breathing-step-text" class="text-xs font-black text-charcoal-900">Inhale through nose for 4 seconds...</p>
+      </div>
+
+      <button onclick="window.StudyTools.closeBreakModal()" class="neo-btn w-full py-2 bg-butter-300 text-charcoal-900 font-black rounded-full text-xs">
+        I'm Refreshed! Close & Continue 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: PRACTICE QUIZ ================= -->
+  <div id="quiz-active-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
+    <div class="bg-white border-3 border-charcoal-900 rounded-3xl p-6 max-w-xl w-full shadow-neo-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 id="quiz-modal-title" class="text-lg font-black text-charcoal-900">Practice Quiz</h3>
+        <button onclick="window.LearningEngine.closeQuizModal()" class="w-7 h-7 rounded-full border border-charcoal-900 font-black flex items-center justify-center">×</button>
+      </div>
+
+      <div id="quiz-result-banner" class="hidden p-3 bg-mint-100 rounded-2xl border-2 border-charcoal-900 font-black text-xs text-charcoal-900"></div>
+
+      <div id="quiz-modal-content" class="space-y-4">
+        <!-- Questions injected dynamically -->
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button onclick="window.LearningEngine.submitQuizAnswers()" class="neo-btn flex-1 py-2.5 bg-mint-300 text-charcoal-900 font-black rounded-full text-xs">
+          Submit & Grade Quiz ✓
+        </button>
+        <button onclick="window.LearningEngine.closeQuizModal()" class="neo-btn px-4 py-2.5 bg-white text-charcoal-700 font-bold rounded-full text-xs">
+          Close
+        </button>
+      </div>
     </div>
   </div>
 
@@ -906,12 +1538,17 @@
     </div>
   </div>
 
-  <!-- Load Core Modular Engines -->
+  <!-- Load Core Modular Engines (Order Preserved & Fully Wired) -->
   <script src="js/state.js"></script>
+  <script src="js/soundscapes.js"></script>
+  <script src="js/spotify.js"></script>
   <script src="js/caffeine-model.js"></script>
   <script src="js/planner.js"></script>
   <script src="js/learning.js"></script>
   <script src="js/brain-gym.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/cafes.js"></script>
+  <script src="js/study-tools.js"></script>
   <script src="js/wellness.js"></script>
   <script src="js/app.js"></script>
 </body>

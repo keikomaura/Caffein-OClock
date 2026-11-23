@@ -1,19 +1,22 @@
 /**
  * CaffeinO'Clock 2.0 - Main Application Controller
- * Handles SPA navigation, UI rendering across 7 views, Pomodoro clock, audio, and themes.
+ * Handles SPA navigation across 8 views, Pomodoro focus timer, caffeine logging,
+ * audio chimes, scratchpad persistence, theme toggling, and module bootstrapping.
  */
 
 window.App = {
   currentView: 'dashboard',
   timerSecondsLeft: 25 * 60,
+  timerDurationSeconds: 25 * 60,
   timerInterval: null,
   isTimerRunning: false,
-
-  // Audio Context
+  kickinInterval: null,
   audioCtx: null,
+
   getAudioContext() {
     if (!this.audioCtx) {
-      this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      this.audioCtx = new AudioContextClass();
     }
     if (this.audioCtx.state === 'suspended') {
       this.audioCtx.resume();
@@ -37,7 +40,7 @@ window.App = {
       osc2.frequency.setValueAtTime(783.99, now + 0.15);
       osc2.frequency.exponentialRampToValueAtTime(1046.50, now + 0.35);
 
-      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.setValueAtTime(0.3, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
 
       osc1.connect(gain);
@@ -54,66 +57,12 @@ window.App = {
   },
 
   // ==========================================
-  // BROWN NOISE WEB AUDIO SYNTHESIZER
-  // ==========================================
-  brownNoiseSource: null,
-  brownGainNode: null,
-  isBrownNoisePlaying: false,
-
-  toggleBrownNoise() {
-    const toggleBtn = document.getElementById('brown-noise-toggle-btn');
-    const noiseDot = document.getElementById('noise-dot');
-    const noiseText = document.getElementById('noise-btn-text');
-    const volumeSlider = document.getElementById('noise-volume-slider');
-
-    if (!this.isBrownNoisePlaying) {
-      const ctx = this.getAudioContext();
-      const bufferSize = ctx.sampleRate * 2;
-      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const output = noiseBuffer.getChannelData(0);
-      let lastOut = 0.0;
-
-      for (let i = 0; i < bufferSize; i++) {
-        const white = Math.random() * 2 - 1;
-        output[i] = (lastOut + (0.02 * white)) / 1.02;
-        lastOut = output[i];
-        output[i] *= 3.5;
-      }
-
-      this.brownNoiseSource = ctx.createBufferSource();
-      this.brownNoiseSource.buffer = noiseBuffer;
-      this.brownNoiseSource.loop = true;
-
-      this.brownGainNode = ctx.createGain();
-      this.brownGainNode.gain.setValueAtTime(parseFloat(volumeSlider ? volumeSlider.value : 0.3), ctx.currentTime);
-
-      this.brownNoiseSource.connect(this.brownGainNode);
-      this.brownGainNode.connect(ctx.destination);
-      this.brownNoiseSource.start(0);
-
-      this.isBrownNoisePlaying = true;
-      if (toggleBtn) toggleBtn.className = 'neo-btn px-2.5 py-0.5 rounded-full text-[11px] font-black bg-butter-300 text-charcoal-900 transition-all flex items-center gap-1';
-      if (noiseDot) noiseDot.className = 'w-1.5 h-1.5 rounded-full bg-charcoal-900 animate-ping';
-      if (noiseText) noiseText.textContent = 'ON';
-    } else {
-      if (this.brownNoiseSource) {
-        this.brownNoiseSource.stop();
-        this.brownNoiseSource.disconnect();
-        this.brownNoiseSource = null;
-      }
-      this.isBrownNoisePlaying = false;
-      if (toggleBtn) toggleBtn.className = 'neo-btn px-2.5 py-0.5 rounded-full text-[11px] font-black bg-white text-charcoal-900 transition-all flex items-center gap-1';
-      if (noiseDot) noiseDot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-400';
-      if (noiseText) noiseText.textContent = 'OFF';
-    }
-  },
-
-  // ==========================================
-  // SPA NAVIGATION SWITCHER
+  // SPA NAVIGATION SWITCHER (8 VIEWS)
   // ==========================================
   switchView(viewName) {
     this.currentView = viewName;
     document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+
     const target = document.getElementById(`view-${viewName}`);
     if (target) target.classList.remove('hidden');
 
@@ -121,55 +70,63 @@ window.App = {
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
       const v = btn.getAttribute('data-view');
       if (v === viewName) {
-        btn.className = 'nav-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-butter-300 text-charcoal-900 transition-all flex items-center gap-1.5';
+        btn.className = 'nav-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-butter-300 text-charcoal-900 transition-all flex items-center gap-1.5 shadow-neo-sm';
       } else {
-        btn.className = 'nav-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-black bg-white hover:bg-zinc-100 text-charcoal-900 transition-all flex items-center gap-1.5';
+        btn.className = 'nav-tab-btn neo-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white hover:bg-zinc-100 text-charcoal-900 transition-all flex items-center gap-1.5 shadow-neo-sm';
       }
     });
 
-    // Re-render view specific charts/data
+    // View specific initializations
     if (viewName === 'dashboard') {
       this.renderDashboard();
+    } else if (viewName === 'planner') {
+      if (window.StudyPlanner) window.StudyPlanner.init();
+    } else if (viewName === 'learning') {
+      if (window.LearningEngine) window.LearningEngine.init();
     } else if (viewName === 'caffeine') {
       this.renderCaffeineView();
-    } else if (viewName === 'planner') {
-      this.renderPlannerView();
-    } else if (viewName === 'learning') {
-      this.renderLearningView();
+      if (window.CaffeineModel) window.CaffeineModel.renderHydrationWidget();
     } else if (viewName === 'brain-gym') {
-      window.BrainGym.init();
+      if (window.BrainGym) window.BrainGym.init();
     } else if (viewName === 'wellness') {
-      this.renderWellnessView();
+      if (window.StudyAnalytics) window.StudyAnalytics.init();
+      if (window.StudyTools) window.StudyTools.init();
+    } else if (viewName === 'cafes') {
+      if (window.StudySpotFinder) window.StudySpotFinder.init();
+    } else if (viewName === 'settings') {
+      this.renderSettingsView();
     }
   },
 
   // ==========================================
-  // VIEW RENDERERS
+  // DASHBOARD RENDERER
   // ==========================================
   renderDashboard() {
     // Focus Score
-    const focusData = window.WellnessEngine.calculateFocusScore();
-    const scoreValEl = document.getElementById('dash-focus-score-val');
-    if (scoreValEl) scoreValEl.textContent = focusData.totalScore;
+    if (window.WellnessEngine) {
+      const focusData = window.WellnessEngine.calculateFocusScore();
+      const scoreValEl = document.getElementById('dash-focus-score-val');
+      if (scoreValEl) scoreValEl.textContent = focusData.totalScore;
 
-    // Brain Pet
-    const pet = window.WellnessEngine.getBrainPetStatus();
-    const petContainer = document.getElementById('dash-brain-pet-container');
-    if (petContainer) {
-      petContainer.innerHTML = `
-        <div class="flex items-center gap-3">
-          <div class="w-14 h-14 rounded-2xl border-2 border-charcoal-900 shadow-neo flex items-center justify-center text-3xl" style="background-color: ${pet.color}">
-            ${pet.emoji}
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-black text-sm text-charcoal-900">${pet.name} (${pet.status})</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-charcoal-900 shadow-neo-sm">${pet.mood}</span>
+      // Brain Pet
+      const pet = window.WellnessEngine.getBrainPetStatus();
+      const petContainer = document.getElementById('dash-brain-pet-container');
+      if (petContainer) {
+        petContainer.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-14 h-14 rounded-2xl border-2 border-charcoal-900 shadow-neo flex items-center justify-center text-3xl" style="background-color: ${pet.color}">
+              ${pet.emoji}
             </div>
-            <p class="text-xs text-charcoal-700 font-semibold mt-0.5">${pet.message}</p>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-black text-sm text-charcoal-900">${pet.name} (${pet.status})</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-charcoal-900 shadow-neo-sm">${pet.mood}</span>
+              </div>
+              <p class="text-xs text-charcoal-700 font-semibold mt-0.5">${pet.message}</p>
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      }
     }
 
     // Active caffeine
@@ -179,25 +136,34 @@ window.App = {
 
     // Pinned task
     const tasks = window.DB.get('tasks') || [];
-    const pinned = tasks.find(t => t.pinned) || tasks[0];
+    const pinned = tasks.find(t => t.pinned && !t.completed) || tasks.find(t => !t.completed);
     const pinnedEl = document.getElementById('dash-pinned-task');
-    if (pinnedEl) {
-      pinnedEl.textContent = pinned ? `🎯 ${pinned.title}` : 'No active task pinned. Choose one in the Study Planner!';
-    }
+    const pomoPinnedEl = document.getElementById('pomo-pinned-task');
+    const titleText = pinned ? `🎯 ${pinned.title}` : 'No active task pinned. Choose one in the Study Planner!';
+    if (pinnedEl) pinnedEl.textContent = titleText;
+    if (pomoPinnedEl) pomoPinnedEl.textContent = titleText;
 
     // Streak
     const stats = window.DB.get('stats') || {};
     const streakEl = document.getElementById('dash-streak-count');
     if (streakEl) streakEl.textContent = `${stats.streakDays || 1} Days`;
+
+    // Mini habit preview
+    if (window.StudyTools) {
+      window.StudyTools.renderGoals();
+    }
   },
 
+  // ==========================================
+  // CAFFEINE VIEW RENDERER
+  // ==========================================
   renderCaffeineView() {
     if (!window.CaffeineModel) return;
     const totalMg = window.CaffeineModel.getTodayTotalMg();
     const activeMg = window.CaffeineModel.calculateActiveCaffeine();
 
     const countEl = document.getElementById('caffeine-counter');
-    if (countEl) countEl.textContent = totalMg;
+    if (countEl) countEl.textContent = `${totalMg} mg`;
 
     const navSummary = document.getElementById('nav-caffeine-summary');
     if (navSummary) navSummary.textContent = `${totalMg} mg`;
@@ -227,20 +193,23 @@ window.App = {
       }
     }
 
-    // Safe Sleep
+    // Safe Sleep Indicator
     const sleep = window.CaffeineModel.calculateSafeSleepTime();
     const sleepEl = document.getElementById('safe-sleep-display');
-    if (sleepEl) sleepEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full ${sleep.safe ? 'bg-emerald-500' : 'bg-amber-500'} border border-charcoal-900"></span><span>${sleep.text}</span>`;
+    if (sleepEl) {
+      sleepEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full ${sleep.safe ? 'bg-emerald-500' : 'bg-amber-500'} border border-charcoal-900 inline-block mr-1.5"></span><span>${sleep.text}</span>`;
+    }
 
-    // Render Chart.js
+    // Render Pharmacokinetics Chart & Drinks Timeline
     this.renderCaffeineChart();
     this.renderDrinksTimeline();
+    window.CaffeineModel.renderHydrationWidget();
   },
 
   caffeineChartInstance: null,
   renderCaffeineChart() {
     const canvas = document.getElementById('caffeineChart');
-    if (!canvas || !window.CaffeineModel) return;
+    if (!canvas || !window.CaffeineModel || !window.Chart) return;
 
     const data = window.CaffeineModel.generateProjectionData(14);
     const ctx = canvas.getContext('2d');
@@ -255,7 +224,7 @@ window.App = {
       this.caffeineChartInstance.data.datasets[1].data = data.thresholdData;
       this.caffeineChartInstance.update();
     } else {
-      this.caffeineChartInstance = new Chart(ctx, {
+      this.caffeineChartInstance = new window.Chart(ctx, {
         type: 'line',
         data: {
           labels: data.labels,
@@ -343,6 +312,7 @@ window.App = {
             type="button"
             onclick="window.App.deleteDrink(${idx})"
             class="w-6 h-6 rounded-full border border-charcoal-900 bg-white hover:bg-rose-100 flex items-center justify-center text-charcoal-900 font-black text-xs shadow-neo-sm"
+            title="Delete entry"
           >
             ×
           </button>
@@ -375,8 +345,13 @@ window.App = {
     this.renderDashboard();
   },
 
+  resetCaffeineLogs() {
+    window.DB.set('caffeineLogs', []);
+    this.renderCaffeineView();
+    this.renderDashboard();
+  },
+
   // 25m Absorption Countdown
-  kickinInterval: null,
   startKickinCountdown() {
     clearInterval(this.kickinInterval);
     const banner = document.getElementById('kickin-banner');
@@ -404,183 +379,239 @@ window.App = {
     this.kickinInterval = setInterval(tick, 1000);
   },
 
-  // Planner View
-  renderPlannerView() {
-    const tasks = window.DB.get('tasks') || [];
-    const subjects = window.DB.get('subjects') || [];
-    const list = document.getElementById('planner-task-list');
+  // ==========================================
+  // POMODORO FOCUS TIMER
+  // ==========================================
+  startFocusTimer() {
+    if (this.isTimerRunning) return;
+    this.isTimerRunning = true;
 
-    if (list) {
-      list.innerHTML = tasks.map(task => {
-        const sub = subjects.find(s => s.id === task.subjectId) || { name: 'General', color: '#FEF08A' };
-        const score = window.StudyPlanner ? window.StudyPlanner.calculatePriorityScore(task) : 50;
-        return `
-          <div class="p-3.5 rounded-2xl bg-white border-2 border-charcoal-900 shadow-neo flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <input
-                type="checkbox"
-                ${task.completed ? 'checked' : ''}
-                onchange="window.App.toggleTaskComplete('${task.id}')"
-                class="w-5 h-5 rounded accent-emerald-500 cursor-pointer border-2 border-charcoal-900"
-              />
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-black text-sm text-charcoal-900 ${task.completed ? 'line-through text-charcoal-400' : ''}">${task.title}</span>
-                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-charcoal-900" style="background-color: ${sub.color}">${sub.name}</span>
-                </div>
-                <div class="flex items-center gap-3 text-xs text-charcoal-600 font-semibold mt-1">
-                  <span>⏱️ ${task.duration} mins</span>
-                  <span>📅 Due: ${task.deadline || 'No deadline'}</span>
-                  <span>Priority: <b class="font-mono text-amber-600 font-black">${score}</b></span>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button
-                onclick="window.App.pinTask('${task.id}')"
-                class="neo-btn px-3 py-1 rounded-full text-xs font-black ${task.pinned ? 'bg-butter-300 text-charcoal-900' : 'bg-white text-charcoal-700'}"
-              >
-                ${task.pinned ? '★ Pinned' : 'Pin'}
-              </button>
-              <button
-                onclick="window.App.deleteTask('${task.id}')"
-                class="w-7 h-7 rounded-full border border-charcoal-900 bg-white hover:bg-rose-100 flex items-center justify-center font-black text-xs shadow-neo-sm"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
+    const startBtn = document.getElementById('timer-start-btn');
+    if (startBtn) {
+      startBtn.textContent = 'Running...';
+      startBtn.classList.add('bg-butter-400');
+    }
+
+    this.timerInterval = setInterval(() => {
+      if (this.timerSecondsLeft <= 0) {
+        clearInterval(this.timerInterval);
+        this.isTimerRunning = false;
+        this.playBellChime();
+
+        // Record completed session
+        const stats = window.DB.get('stats') || {};
+        stats.sessionsCompleted = (stats.sessionsCompleted || 0) + 1;
+        stats.totalStudyMinutes = (stats.totalStudyMinutes || 0) + Math.round(this.timerDurationSeconds / 60);
+        window.DB.set('stats', stats);
+
+        // Record study session entry
+        const sessions = window.DB.get('studySessions') || [];
+        const tasks = window.DB.get('tasks') || [];
+        const pinned = tasks.find(t => t.pinned) || tasks[0];
+
+        sessions.unshift({
+          id: 's_' + Date.now(),
+          timestamp: Date.now(),
+          durationMinutes: Math.round(this.timerDurationSeconds / 60),
+          subjectId: pinned ? pinned.subjectId : 'general',
+          taskId: pinned ? pinned.id : null
+        });
+        window.DB.set('studySessions', sessions);
+
+        if (startBtn) {
+          startBtn.textContent = 'Start Focus';
+          startBtn.classList.remove('bg-butter-400');
+        }
+
+        // Trigger Smart Break Suggestions Modal
+        if (window.StudyTools) {
+          window.StudyTools.openBreakModal();
+        }
+
+        this.renderDashboard();
+        return;
+      }
+
+      this.timerSecondsLeft--;
+      this.updateTimerDisplay();
+    }, 1000);
+  },
+
+  pauseFocusTimer() {
+    clearInterval(this.timerInterval);
+    this.isTimerRunning = false;
+    const startBtn = document.getElementById('timer-start-btn');
+    if (startBtn) {
+      startBtn.textContent = 'Resume Focus';
+      startBtn.classList.remove('bg-butter-400');
     }
   },
 
-  toggleTaskComplete(id) {
-    const tasks = window.DB.get('tasks') || [];
-    const t = tasks.find(x => x.id === id);
-    if (t) t.completed = !t.completed;
-    window.DB.set('tasks', tasks);
-    this.renderPlannerView();
-    this.renderDashboard();
-  },
+  resetFocusTimer(minutes = 25) {
+    clearInterval(this.timerInterval);
+    this.isTimerRunning = false;
+    this.timerDurationSeconds = minutes * 60;
+    this.timerSecondsLeft = minutes * 60;
+    this.updateTimerDisplay();
 
-  pinTask(id) {
-    const tasks = window.DB.get('tasks') || [];
-    tasks.forEach(t => t.pinned = (t.id === id ? !t.pinned : false));
-    window.DB.set('tasks', tasks);
-    this.renderPlannerView();
-    this.renderDashboard();
-  },
-
-  deleteTask(id) {
-    let tasks = window.DB.get('tasks') || [];
-    tasks = tasks.filter(t => t.id !== id);
-    window.DB.set('tasks', tasks);
-    this.renderPlannerView();
-    this.renderDashboard();
-  },
-
-  generateTimetableUI() {
-    if (!window.StudyPlanner) return;
-    const plan = window.StudyPlanner.generateTimetable();
-    const container = document.getElementById('planner-timetable-container');
-    if (!container) return;
-
-    if (plan.length === 0) {
-      container.innerHTML = `<p class="text-xs text-charcoal-600 font-bold p-4">All tasks are completed! Enjoy your rest.</p>`;
-      return;
+    const startBtn = document.getElementById('timer-start-btn');
+    if (startBtn) {
+      startBtn.textContent = 'Start Focus';
+      startBtn.classList.remove('bg-butter-400');
     }
+  },
 
-    container.innerHTML = plan.map((slot, i) => `
-      <div class="p-3 rounded-2xl bg-white border-2 border-charcoal-900 shadow-neo-sm flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <span class="w-7 h-7 rounded-full bg-butter-200 border border-charcoal-900 flex items-center justify-center font-mono font-black text-xs">${i + 1}</span>
-          <div>
-            <span class="font-black text-xs text-charcoal-900">${slot.title}</span>
-            <div class="text-[11px] text-charcoal-600 font-bold">${slot.startTime} – ${slot.endTime} (${slot.durationMinutes}m)</div>
+  updateTimerDisplay() {
+    const m = Math.floor(this.timerSecondsLeft / 60);
+    const s = this.timerSecondsLeft % 60;
+    const timeStr = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+    const timerEl = document.getElementById('pomodoro-timer-display');
+    if (timerEl) timerEl.textContent = timeStr;
+  },
+
+  // ==========================================
+  // CUSTOM DRINK MODAL
+  // ==========================================
+  openCustomDrinkModal() {
+    const modal = document.getElementById('custom-drink-modal');
+    if (modal) modal.classList.remove('hidden');
+  },
+
+  closeCustomDrinkModal() {
+    const modal = document.getElementById('custom-drink-modal');
+    if (modal) modal.classList.add('hidden');
+  },
+
+  submitCustomDrink() {
+    const name = document.getElementById('custom-drink-name').value || 'Custom Coffee';
+    const mg = document.getElementById('custom-drink-mg').value || 80;
+    const time = document.getElementById('custom-drink-time').value || null;
+
+    this.addDrink(name, mg, time);
+    this.closeCustomDrinkModal();
+    document.getElementById('custom-drink-name').value = '';
+  },
+
+  // ==========================================
+  // SETTINGS VIEW
+  // ==========================================
+  renderSettingsView() {
+    const settings = window.DB.get('settings') || {};
+    const halfLifeInput = document.getElementById('setting-half-life');
+    const waterGoalInput = document.getElementById('setting-water-goal');
+    const studyStartInput = document.getElementById('setting-study-start');
+    const studyEndInput = document.getElementById('setting-study-end');
+    const apiKeyInput = document.getElementById('setting-api-key');
+
+    if (halfLifeInput) halfLifeInput.value = settings.caffeineHalfLife || 5.0;
+    if (waterGoalInput) waterGoalInput.value = settings.dailyWaterGoal || 2500;
+    if (studyStartInput) studyStartInput.value = settings.studyHoursStart || '08:00';
+    if (studyEndInput) studyEndInput.value = settings.studyHoursEnd || '21:00';
+    if (apiKeyInput) apiKeyInput.value = settings.apiKey || '';
+  },
+
+  saveSettings() {
+    const settings = window.DB.get('settings') || {};
+    const halfLifeInput = document.getElementById('setting-half-life');
+    const waterGoalInput = document.getElementById('setting-water-goal');
+    const studyStartInput = document.getElementById('setting-study-start');
+    const studyEndInput = document.getElementById('setting-study-end');
+    const apiKeyInput = document.getElementById('setting-api-key');
+
+    if (halfLifeInput) settings.caffeineHalfLife = parseFloat(halfLifeInput.value) || 5.0;
+    if (waterGoalInput) settings.dailyWaterGoal = parseInt(waterGoalInput.value, 10) || 2500;
+    if (studyStartInput) settings.studyHoursStart = studyStartInput.value || '08:00';
+    if (studyEndInput) settings.studyHoursEnd = studyEndInput.value || '21:00';
+    if (apiKeyInput) settings.apiKey = apiKeyInput.value.trim();
+
+    window.DB.set('settings', settings);
+    alert('Settings saved successfully!');
+  },
+
+  // ==========================================
+  // AMBIENT SOUND LIBRARY UI BINDINGS
+  // ==========================================
+  initAmbientSoundUI() {
+    const grid = document.getElementById('soundscape-grid');
+    if (!grid || !window.Soundscapes) return;
+
+    grid.innerHTML = window.Soundscapes.sounds.map(s => `
+      <div
+        id="sound-card-${s.id}"
+        class="sound-card p-3 rounded-2xl bg-white border-2 border-charcoal-900 shadow-neo-sm flex flex-col justify-between transition-all"
+      >
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">${s.icon}</span>
+            <div>
+              <h5 class="text-xs font-black text-charcoal-900">${s.name}</h5>
+              <p class="text-[10px] text-charcoal-500 font-bold">${s.desc}</p>
+            </div>
           </div>
+          <button
+            id="sound-btn-${s.id}"
+            onclick="window.App.toggleAmbientSound('${s.id}')"
+            class="neo-btn p-2 rounded-full border border-charcoal-900 bg-zinc-100 hover:bg-butter-200 text-xs font-black"
+            title="Play/Stop ${s.name}"
+          >
+            ▶
+          </button>
         </div>
-        <button
-          onclick="window.App.pinTask('${slot.taskId}'); window.App.switchView('caffeine');"
-          class="neo-btn px-3 py-1 rounded-full text-[11px] font-black bg-mint-200 text-charcoal-900"
-        >
-          Focus Now ⏱️
-        </button>
+        <div class="mt-2.5 flex items-center gap-2">
+          <span class="text-[10px] text-charcoal-500 font-bold">Vol:</span>
+          <input
+            id="sound-vol-${s.id}"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value="0.5"
+            oninput="window.Soundscapes.setSoundVolume('${s.id}', this.value)"
+            class="w-full accent-amber-500 cursor-pointer h-1.5 bg-zinc-200 rounded-lg"
+          />
+        </div>
       </div>
     `).join('');
-  },
 
-  // Learning View
-  currentFlashcardIdx: 0,
-  renderLearningView() {
-    const cards = window.DB.get('flashcards') || [];
-    const card = cards[this.currentFlashcardIdx] || null;
-
-    const cardBox = document.getElementById('flashcard-display-box');
-    if (cardBox && card) {
-      cardBox.innerHTML = `
-        <div class="w-full text-left">
-          <div class="flex justify-between items-center text-xs font-black uppercase text-charcoal-600 mb-2">
-            <span>Topic: <b>${card.topic}</b></span>
-            <span>Mastery: <b class="font-mono text-emerald-700">${card.mastery || 50}%</b></span>
-          </div>
-          <div class="min-h-[140px] flex items-center justify-center p-4 bg-[#FAF8F5] rounded-2xl border-2 border-charcoal-900 text-center text-sm font-black text-charcoal-900 select-none">
-            <span id="flashcard-text">${card.question}</span>
-          </div>
-        </div>
-      `;
+    // Master volume slider
+    const masterVol = document.getElementById('soundscape-master-vol');
+    if (masterVol) {
+      masterVol.addEventListener('input', (e) => {
+        window.Soundscapes.setMasterVolume(e.target.value);
+      });
     }
 
-    // Mastery Analytics
-    if (window.LearningEngine) {
-      const { metrics, recommendedTopic } = window.LearningEngine.calculateMasteryMetrics();
-      const recEl = document.getElementById('weak-topic-recommendation');
-      if (recEl && recommendedTopic) {
-        recEl.innerHTML = `⚠️ <b>Recommended Review:</b> Focus on <u>${recommendedTopic.topic}</u> (Current mastery: ${recommendedTopic.masteryPct}%).`;
-      }
-    }
+    // Sleep timer buttons
+    document.querySelectorAll('.sleep-timer-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mins = parseInt(btn.dataset.min, 10);
+        window.Soundscapes.setSleepTimer(mins);
+      });
+    });
   },
 
-  flipCurrentCard() {
-    const cards = window.DB.get('flashcards') || [];
-    const card = cards[this.currentFlashcardIdx];
-    const textEl = document.getElementById('flashcard-text');
-    if (textEl && card) {
-      if (textEl.textContent === card.question) {
-        textEl.textContent = card.answer;
-        textEl.classList.add('text-indigo-900');
+  toggleAmbientSound(soundId) {
+    if (!window.Soundscapes) return;
+    const isPlaying = window.Soundscapes.toggleSound(soundId);
+    const btn = document.getElementById(`sound-btn-${soundId}`);
+    const card = document.getElementById(`sound-card-${soundId}`);
+
+    if (btn) btn.textContent = isPlaying ? '⏹' : '▶';
+    if (card) {
+      if (isPlaying) {
+        card.classList.add('bg-butter-50', 'ring-2', 'ring-amber-400');
       } else {
-        textEl.textContent = card.question;
-        textEl.classList.remove('text-indigo-900');
+        card.classList.remove('bg-butter-50', 'ring-2', 'ring-amber-400');
       }
     }
   },
 
-  rateCurrentCard(quality) {
-    const cards = window.DB.get('flashcards') || [];
-    const card = cards[this.currentFlashcardIdx];
-    if (card && window.LearningEngine) {
-      window.LearningEngine.rateFlashcard(card.id, quality);
-      this.currentFlashcardIdx = (this.currentFlashcardIdx + 1) % cards.length;
-      this.renderLearningView();
-    }
-  },
-
-  // Wellness View
-  renderWellnessView() {
-    const persona = window.WellnessEngine.getStudyPersona();
-    const personaEl = document.getElementById('wrapped-persona-display');
-    if (personaEl) {
-      personaEl.innerHTML = `
-        <div class="text-4xl mb-2">${persona.badge}</div>
-        <h4 class="text-xl font-black text-charcoal-900">${persona.title}</h4>
-        <p class="text-xs text-charcoal-700 font-semibold mt-1">${persona.tagline}</p>
-      `;
-    }
-  },
-
+  // ==========================================
+  // BOOTSTRAP INITIALIZATION
+  // ==========================================
   init() {
-    // Setup Top Clock
+    // Clock
     const updateTime = () => {
       const now = new Date();
       const el = document.getElementById('top-date-time');
@@ -589,13 +620,26 @@ window.App = {
     setInterval(updateTime, 1000);
     updateTime();
 
-    // Setup Nav Buttons
+    // Nav Pill Buttons
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const view = btn.getAttribute('data-view');
         this.switchView(view);
       });
     });
+
+    // Scratchpad auto-save
+    const scratchpad = document.getElementById('brain-scratchpad');
+    if (scratchpad) {
+      scratchpad.value = window.DB.get('scratchpad') || '';
+      scratchpad.addEventListener('input', (e) => {
+        window.DB.set('scratchpad', e.target.value);
+      });
+    }
+
+    // Initialize modules
+    if (window.SpotifyController) window.SpotifyController.init();
+    this.initAmbientSoundUI();
 
     // Default view
     this.switchView('dashboard');

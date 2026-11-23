@@ -1,15 +1,16 @@
 /**
- * CaffeinO'Clock 2.0 - Pharmacokinetic Multi-Dose Model & Caffeine Lab
+ * CaffeinO'Clock 2.0 - Pharmacokinetic Multi-Dose Model & Hydration Tracker
  * Mathematical model: 1-Compartment Oral Ingestion with 1st order absorption & elimination.
+ * Hydration Lab: Integrated water balance tracker with daily rollover and goal optimization.
  */
 
 window.CaffeineModel = {
-  // Constants
+  // Model Constants
   F: 0.99, // Oral bioavailability
   Ka: 2.7, // Absorption rate constant (peaking at ~30-45 mins)
-  
+
   getKe() {
-    const halfLife = window.DB.get('settings').caffeineHalfLife || 5.0;
+    const halfLife = (window.DB.get('settings') && window.DB.get('settings').caffeineHalfLife) || 5.0;
     return Math.LN2 / halfLife;
   },
 
@@ -19,13 +20,13 @@ window.CaffeineModel = {
     const Ke = this.getKe();
     const Ka = this.Ka;
     if (Math.abs(Ka - Ke) < 0.0001) return doseMg * Math.exp(-Ke * deltaHours);
-    
+
     const factor = (doseMg * this.F * Ka) / (Ka - Ke);
     const concentration = factor * (Math.exp(-Ke * deltaHours) - Math.exp(-Ka * deltaHours));
     return Math.max(0, concentration);
   },
 
-  // Calculate current active caffeine at timestamp T across all historical logged doses
+  // Calculate current active caffeine at timestamp targetTimestamp across all historical logged doses
   calculateActiveCaffeine(targetTimestamp = Date.now()) {
     const logs = window.DB.get('caffeineLogs') || [];
     let totalActive = 0;
@@ -100,5 +101,104 @@ window.CaffeineModel = {
     }
 
     return { labels, activeData, thresholdData };
+  },
+
+  // ==========================================
+  // HYDRATION TRACKER (CAFFEINE COMPANION)
+  // ==========================================
+  getHydrationData() {
+    const wellness = window.DB.get('wellness') || {};
+    const settings = window.DB.get('settings') || {};
+    const target = settings.dailyWaterGoal || wellness.waterTarget || 2500;
+    const current = wellness.waterMl || 0;
+    const pct = Math.min(100, Math.round((current / target) * 100));
+    const logs = (window.DB.get('hydrationLogs') || []).filter(l => l.date === new Date().toISOString().split('T')[0]);
+
+    return { current, target, pct, logs };
+  },
+
+  addWater(amountMl) {
+    const ml = parseInt(amountMl, 10);
+    if (isNaN(ml) || ml <= 0) return;
+
+    const wellness = window.DB.get('wellness') || {};
+    const today = new Date().toISOString().split('T')[0];
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    wellness.waterMl = (wellness.waterMl || 0) + ml;
+    window.DB.set('wellness', wellness);
+
+    // Save individual log
+    const hydrationLogs = window.DB.get('hydrationLogs') || [];
+    hydrationLogs.unshift({
+      id: 'w_' + Date.now(),
+      amountMl: ml,
+      time: timeStr,
+      timestamp: Date.now(),
+      date: today
+    });
+    window.DB.set('hydrationLogs', hydrationLogs);
+
+    this.renderHydrationWidget();
+    window.AppEvents.emit('hydration:updated', this.getHydrationData());
+  },
+
+  resetWaterToday() {
+    const wellness = window.DB.get('wellness') || {};
+    wellness.waterMl = 0;
+    window.DB.set('wellness', wellness);
+    this.renderHydrationWidget();
+    window.AppEvents.emit('hydration:updated', this.getHydrationData());
+  },
+
+  setDailyWaterGoal(newGoalMl) {
+    const goal = parseInt(newGoalMl, 10);
+    if (isNaN(goal) || goal <= 500) return;
+
+    const settings = window.DB.get('settings') || {};
+    const wellness = window.DB.get('wellness') || {};
+    settings.dailyWaterGoal = goal;
+    wellness.waterTarget = goal;
+    window.DB.set('settings', settings);
+    window.DB.set('wellness', wellness);
+    this.renderHydrationWidget();
+  },
+
+  renderHydrationWidget() {
+    const { current, target, pct, logs } = this.getHydrationData();
+
+    const currentEl = document.getElementById('hydration-current-ml');
+    const targetEl = document.getElementById('hydration-target-ml');
+    const barEl = document.getElementById('hydration-progress-bar');
+    const pctEl = document.getElementById('hydration-pct-display');
+    const statusTextEl = document.getElementById('hydration-status-desc');
+    const historyEl = document.getElementById('hydration-recent-logs');
+
+    if (currentEl) currentEl.textContent = `${current} ml`;
+    if (targetEl) targetEl.textContent = `${target} ml`;
+    if (barEl) barEl.style.width = `${pct}%`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+
+    if (statusTextEl) {
+      if (pct >= 100) {
+        statusTextEl.textContent = '💧 Superbly hydrated! Ideal cellular transport for cognitive performance.';
+      } else if (pct >= 60) {
+        statusTextEl.textContent = '🌊 Good hydration level. Maintain steady sips during focus sprints.';
+      } else {
+        statusTextEl.textContent = '⚠️ Mild dehydration impairs working memory. Drink a glass of water!';
+      }
+    }
+
+    if (historyEl) {
+      if (logs.length === 0) {
+        historyEl.innerHTML = `<span class="text-xs text-charcoal-500 font-bold">No water intake logged yet today.</span>`;
+      } else {
+        historyEl.innerHTML = logs.slice(0, 4).map(l => `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-charcoal-900 text-[11px] font-bold text-charcoal-900 shadow-neo-sm">
+            💧 +${l.amountMl}ml <span class="text-charcoal-500 font-mono text-[10px]">(${l.time})</span>
+          </span>
+        `).join('');
+      }
+    }
   }
 };
