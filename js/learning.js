@@ -1,12 +1,14 @@
 /**
  * CaffeinO'Clock 2.0 - Adaptive AI Study Assistant & Real AI Engine
  * Features:
- * - Real Google Gemini API (primary) & OpenAI API (alternative).
+ * - Real Google Gemini API (primary, default: gemini-3.8-flash) & OpenAI API (alternative).
  * - Multi-Document RAG (PDF via pdf.js, DOCX via mammoth.js, TXT/MD via FileReader).
+ * - Storage sync: localStorage ('uploaded_docs') & window.DB ('documents').
+ * - Grounded responses with citations [Document, Excerpt #X] & explicit missing-content notice.
  * - 6 Real AI Learning Modes: Explain, Summarize, Flashcards, Quiz, Active Recall, Exam Prep.
- * - Grounded responses with citations [Doc, Excerpt #X] & explicit missing-content notice.
- * - Interactive conversation history, New Chat, Clear Chat, Copy, Regenerate.
- * - Deep dashboard interconnection: Generate study plan from tasks, target exam revision, analyze insights.
+ * - Flashcard Mode auto-parsing into SM-2 deck with #ai-flashcard-auto-saved feedback.
+ * - Quick actions: Plan from Tasks, Target Exam Revision, Performance Analytics.
+ * - Interactive conversation history: New Chat, Clear Chat, Copy, Regenerate.
  * - Zero fake simulated responses: clear setup state when API key is unconfigured.
  */
 
@@ -15,8 +17,9 @@ window.LearningEngine = {
   flashcardFlipped: false,
   conversationHistory: [], // [ { role: 'user' | 'assistant', content, citations, timestamp } ]
   isGenerating: false,
-  currentMode: 'qa', // 'qa' | 'explain' | 'summarize' | 'flashcards' | 'quiz' | 'recall' | 'exam_prep'
+  currentMode: 'qa',
   serverConfig: null,
+  _eventsBound: false,
 
   async init() {
     await this.checkBackendConfig();
@@ -40,23 +43,62 @@ window.LearningEngine = {
     }
   },
 
-  // Get active API key (from server config or frontend settings)
+  // Get active settings with auto-migration of legacy models
+  getEffectiveSettings() {
+    let settings = (window.DB && window.DB.get('settings')) || {};
+    try {
+      const local = localStorage.getItem('caffeinoclock_settings');
+      if (local) {
+        settings = { ...settings, ...JSON.parse(local) };
+      }
+    } catch (_) {}
+
+    // Auto-migrate legacy/deprecated models (gemini-1.5-flash, gemini-2.5-flash) to gemini-3.8-flash
+    if (settings.geminiModel === 'gemini-1.5-flash' || settings.geminiModel === 'gemini-2.5-flash' || !settings.geminiModel) {
+      settings.geminiModel = 'gemini-3.8-flash';
+      if (window.DB) window.DB.set('settings', settings);
+      try {
+        localStorage.setItem('caffeinoclock_settings', JSON.stringify(settings));
+      } catch (_) {}
+    }
+
+    return settings;
+  },
+
+  // Get active API key (from server config, user settings, or localStorage)
   getEffectiveApiKey(provider = 'gemini') {
     if (this.serverConfig && ((provider === 'gemini' && this.serverConfig.hasGemini) || (provider === 'openai' && this.serverConfig.hasOpenAI))) {
       return '__SERVER_CONFIGURED__';
     }
-    const settings = (window.DB && window.DB.get('settings')) || {};
+
+    const settings = this.getEffectiveSettings();
+
     if (provider === 'openai') {
-      return settings.openaiApiKey || settings.apiKey || '';
+      return settings.openaiApiKey || localStorage.getItem('openai_api_key') || settings.apiKey || '';
     }
-    return settings.geminiApiKey || settings.apiKey || '';
+    return settings.geminiApiKey || localStorage.getItem('gemini_api_key') || settings.apiKey || '';
   },
 
   // ==========================================
   // MULTI-DOCUMENT MANAGEMENT & RAG
   // ==========================================
   getDocuments() {
-    return (window.DB && window.DB.get('documents')) || [];
+    try {
+      const stored = localStorage.getItem('uploaded_docs');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          if (window.DB) window.DB.set('documents', parsed);
+          return parsed;
+        }
+      }
+    } catch (_) {}
+
+    const docs = (window.DB && window.DB.get('documents')) || [];
+    try {
+      localStorage.setItem('uploaded_docs', JSON.stringify(docs));
+    } catch (_) {}
+    return docs;
   },
 
   // Chunk text into semantic fragments
@@ -144,12 +186,18 @@ window.LearningEngine = {
       size: size,
       wordCount: wordCount,
       uploadDate: new Date().toLocaleDateString(),
-      chunks: chunks
+      chunks: chunks,
+      fullTextPreview: text.slice(0, 1000)
     };
 
     const documents = this.getDocuments();
     documents.push(newDoc);
-    window.DB.set('documents', documents);
+
+    // Save to both DB and localStorage
+    if (window.DB) window.DB.set('documents', documents);
+    try {
+      localStorage.setItem('uploaded_docs', JSON.stringify(documents));
+    } catch (_) {}
 
     this.renderDocumentList();
     if (window.AppEvents) window.AppEvents.emit('documents:updated', documents);
@@ -159,7 +207,12 @@ window.LearningEngine = {
   deleteDocument(docId) {
     let docs = this.getDocuments();
     docs = docs.filter(d => d.id !== docId);
-    window.DB.set('documents', docs);
+
+    if (window.DB) window.DB.set('documents', docs);
+    try {
+      localStorage.setItem('uploaded_docs', JSON.stringify(docs));
+    } catch (_) {}
+
     this.renderDocumentList();
     if (window.AppEvents) window.AppEvents.emit('documents:updated', docs);
   },
@@ -176,12 +229,12 @@ window.LearningEngine = {
   },
 
   // RAG: Retrieve top K chunks matching query tokens
-  retrieveContext(query, topK = 4) {
+  retrieveContext(query, topK = 5) {
     const allChunks = this.getAllChunks();
     if (allChunks.length === 0 || !query || query.trim() === '') return [];
 
     const queryTokens = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-    if (queryTokens.length === 0) return [];
+    if (queryTokens.length === 0) return allChunks.slice(0, topK);
 
     const scored = allChunks.map(chunk => {
       let score = 0;
@@ -195,7 +248,8 @@ window.LearningEngine = {
     });
 
     scored.sort((a, b) => b.score - a.score);
-    return scored.filter(c => c.score > 0).slice(0, topK);
+    const relevant = scored.filter(c => c.score > 0);
+    return relevant.length > 0 ? relevant.slice(0, topK) : allChunks.slice(0, topK);
   },
 
   renderDocumentList() {
@@ -209,7 +263,7 @@ window.LearningEngine = {
     if (docs.length === 0) {
       container.innerHTML = `
         <div class="p-3 text-center bg-[#FAF8F5] rounded-xl border border-dashed border-zinc-300">
-          <p class="text-[11px] text-charcoal-500 font-bold">No documents uploaded. Add course notes or slides to enable grounded AI study!</p>
+          <p class="text-[11px] text-charcoal-500 font-bold">No documents uploaded yet. Upload PDF, DOCX, or TXT notes to ground your AI assistant!</p>
         </div>
       `;
       return;
@@ -256,7 +310,7 @@ window.LearningEngine = {
   // REAL AI API DISPATCHER (GEMINI / OPENAI)
   // ==========================================
   async callRealAI(query, mode = 'qa') {
-    const settings = (window.DB && window.DB.get('settings')) || {};
+    const settings = this.getEffectiveSettings();
     const provider = settings.aiProvider || 'gemini';
     const effectiveKey = this.getEffectiveApiKey(provider);
 
@@ -283,7 +337,7 @@ window.LearningEngine = {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             provider: provider,
-            model: provider === 'openai' ? (settings.openaiModel || 'gpt-4o-mini') : (settings.geminiModel || 'gemini-1.5-flash'),
+            model: provider === 'openai' ? (settings.openaiModel || 'gpt-4o-mini') : (settings.geminiModel || 'gemini-3.8-flash'),
             query: query,
             mode: mode,
             messages: this.conversationHistory,
@@ -298,7 +352,6 @@ window.LearningEngine = {
         }
         return data;
       } catch (err) {
-        // If server failed and user has client key, fallback to direct client call
         if (effectiveKey === '__SERVER_CONFIGURED__') {
           throw err;
         }
@@ -315,29 +368,33 @@ window.LearningEngine = {
 
   // Direct client call to Google Gemini REST API
   async callGeminiDirect(apiKey, query, mode, contextChunks, dashboardContext, settings) {
-    const model = settings.geminiModel || 'gemini-1.5-flash';
+    const model = settings.geminiModel || 'gemini-3.8-flash';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
     let promptInstructions = `You are CaffeinO'Clock's Intelligent Pharmacology & Academic Study Assistant.
 1. Match the student's question language (Indonesian or English).
-2. PRIORITIZE uploaded document excerpts below if present. Cite sources with [Document, Excerpt #X].
+2. PRIORITIZE uploaded document excerpts below if present. Cite sources explicitly with [Document, Excerpt #X].
 3. If the answer is NOT present in the provided document excerpts, state explicitly:
    - Indonesian: "Informasi mengenai hal ini tidak ditemukan dalam dokumen yang diunggah. Berdasarkan konsep akademik umum:"
    - English: "This information is not found in your uploaded study documents. Based on general academic knowledge:"
    DO NOT pretend information comes from the document if it does not.
-4. Format in clean Markdown with bold terms and clear sections.`;
+4. Format in clean, readable Markdown with bold terms and clear sections.`;
 
     if (mode === 'explain') {
-      promptInstructions += `\nMode: EXPLAIN SIMPLY (ELI10). Use vivid metaphors and step-by-step guidance.`;
+      promptInstructions += `\nMode: EXPLAIN SIMPLY (ELI10). Use vivid metaphors, analogies, and a step-by-step breakdown.`;
     } else if (mode === 'summarize') {
-      promptInstructions += `\nMode: EXECUTIVE SUMMARY. 1) Core Foundations, 2) Rate Constants/Formulas, 3) Exam Takeaways.`;
+      promptInstructions += `\nMode: EXECUTIVE SUMMARY. 1) Core Foundations, 2) Rate Constants/Formulas, 3) High-Yield Exam Takeaways.`;
     } else if (mode === 'flashcards') {
-      promptInstructions += `\nMode: FLASHCARD GENERATION. Produce 3-5 Q&A pairs in format:
+      promptInstructions += `\nMode: FLASHCARD GENERATION. Produce 3-5 Q&A pairs. MUST follow this exact format for every card:
 **Card [Number]: [Topic]**
 - **Q:** [Question]
 - **A:** [Concise Answer]`;
     } else if (mode === 'quiz') {
       promptInstructions += `\nMode: MULTIPLE CHOICE QUIZ. 3 questions with 4 options each (A, B, C, D). Clearly state the correct answer and a brief explanation.`;
+    } else if (mode === 'recall') {
+      promptInstructions += `\nMode: ACTIVE RECALL DRILL. Present a diagnostic question, hide the full answer, and provide 2 progressive hints before revealing the answer.`;
+    } else if (mode === 'exam_prep') {
+      promptInstructions += `\nMode: EXAM PREPARATION. Present a high-yield exam problem/case scenario with a detailed marking rubric.`;
     }
 
     let excerptsText = '';
@@ -443,12 +500,14 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
     const badgeEl = document.getElementById('ai-assistant-badge');
     if (!container) return;
 
-    const settings = (window.DB && window.DB.get('settings')) || {};
+    const settings = this.getEffectiveSettings();
     const provider = settings.aiProvider || 'gemini';
-    const hasKey = !!this.getEffectiveApiKey(provider);
+    const effectiveKey = this.getEffectiveApiKey(provider);
+    const hasKey = !!effectiveKey;
 
     if (badgeEl) {
-      badgeEl.textContent = hasKey ? `🟢 ${provider === 'gemini' ? 'Gemini 1.5' : 'OpenAI'} Connected` : '⚠️ API Key Needed';
+      const modelName = provider === 'gemini' ? (settings.geminiModel || 'gemini-3.8-flash') : (settings.openaiModel || 'gpt-4o-mini');
+      badgeEl.textContent = hasKey ? `🟢 ${modelName}` : '⚠️ API Key Needed';
       badgeEl.className = `text-[10px] font-black px-2.5 py-0.5 rounded-full border border-charcoal-900 ${
         hasKey ? 'bg-mint-200 text-charcoal-900' : 'bg-butter-200 text-charcoal-900'
       }`;
@@ -563,10 +622,20 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
       alert('Please enter a valid Gemini API key.');
       return;
     }
-    const settings = window.DB.get('settings') || {};
-    settings.geminiApiKey = key.trim();
+    const cleanKey = key.trim();
+    let settings = (window.DB && window.DB.get('settings')) || {};
+    settings.geminiApiKey = cleanKey;
     settings.aiProvider = 'gemini';
-    window.DB.set('settings', settings);
+
+    if (window.DB) window.DB.set('settings', settings);
+    try {
+      localStorage.setItem('caffeinoclock_settings', JSON.stringify(settings));
+      localStorage.setItem('gemini_api_key', cleanKey);
+    } catch (_) {}
+
+    const keyInput = document.getElementById('setting-gemini-key');
+    if (keyInput) keyInput.value = cleanKey;
+
     this.renderConversation();
   },
 
@@ -642,7 +711,7 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
 
       this.conversationHistory.push({
         role: 'assistant',
-        content: `❌ **API Error:** ${errorMsg}\n\n*Check your API key in Settings or your .env file to resume.*`,
+        content: `❌ **API Error:** ${errorMsg}\n\n*Check your API key in Settings to resume.*`,
         citations: [],
         timestamp: Date.now()
       });
@@ -652,7 +721,7 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
     }
   },
 
-  // Auto-extract Q&A pairs from AI answer and offer to add to SM-2 deck
+  // Auto-extract Q&A pairs from AI answer and append to SM-2 deck
   extractAndSaveFlashcardsFromAI(aiAnswer) {
     const qMatches = [...aiAnswer.matchAll(/Q:\s*(.*?)(?=\nA:|$)/gs)];
     const aMatches = [...aiAnswer.matchAll(/A:\s*(.*?)(?=\n\*\*|\nQ:|$)/gs)];
@@ -678,7 +747,11 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
         });
       }
 
-      window.DB.set('flashcards', flashcards);
+      if (window.DB) window.DB.set('flashcards', flashcards);
+      try {
+        localStorage.setItem('caffeinoclock_flashcards', JSON.stringify(flashcards));
+      } catch (_) {}
+
       this.renderFlashcardDeck();
       this.renderMasteryOverview();
 
@@ -715,7 +788,6 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
     if (this.conversationHistory.length < 2) return;
     const lastUserMsg = [...this.conversationHistory].reverse().find(m => m.role === 'user');
     if (lastUserMsg) {
-      // Pop last assistant response
       if (this.conversationHistory[this.conversationHistory.length - 1].role === 'assistant') {
         this.conversationHistory.pop();
       }
@@ -762,7 +834,7 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
   // SM-2 FLASHCARDS & REPETITION
   // ==========================================
   rateFlashcard(cardId, qualityRating) {
-    const flashcards = window.DB.get('flashcards') || [];
+    const flashcards = (window.DB && window.DB.get('flashcards')) || [];
     const cardIndex = flashcards.findIndex(c => c.id === cardId);
     if (cardIndex === -1) return null;
 
@@ -797,7 +869,11 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
       mastery
     };
 
-    window.DB.set('flashcards', flashcards);
+    if (window.DB) window.DB.set('flashcards', flashcards);
+    try {
+      localStorage.setItem('caffeinoclock_flashcards', JSON.stringify(flashcards));
+    } catch (_) {}
+
     this.renderFlashcardDeck();
     this.renderMasteryOverview();
     return flashcards[cardIndex];
@@ -1024,6 +1100,9 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
   },
 
   bindEvents() {
+    if (this._eventsBound) return;
+    this._eventsBound = true;
+
     // Document Upload Input
     const fileInput = document.getElementById('doc-file-upload');
     if (fileInput) {
@@ -1034,6 +1113,7 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
         const statusEl = document.getElementById('doc-upload-status');
         if (statusEl) {
           statusEl.textContent = `Extracting ${file.name}...`;
+          statusEl.className = 'text-xs font-bold text-charcoal-700 bg-amber-100 p-2 rounded-xl border border-charcoal-900';
           statusEl.classList.remove('hidden');
         }
 
@@ -1041,14 +1121,14 @@ Match the student's language (Indonesian or English). Prioritize uploaded materi
           const doc = await this.uploadDocument(file);
           if (statusEl) {
             statusEl.textContent = `✅ Indexed ${doc.name} (${doc.chunks.length} chunks, ~${doc.wordCount} words)`;
-            statusEl.className = 'text-xs font-bold text-emerald-800 bg-mint-100 p-2 rounded-xl border border-charcoal-900 mt-2';
+            statusEl.className = 'text-xs font-bold text-emerald-800 bg-mint-100 p-2 rounded-xl border border-charcoal-900';
             setTimeout(() => statusEl.classList.add('hidden'), 4000);
           }
           fileInput.value = '';
         } catch (err) {
           if (statusEl) {
             statusEl.textContent = `❌ Error: ${err.message}`;
-            statusEl.className = 'text-xs font-bold text-rose-800 bg-rose-100 p-2 rounded-xl border border-charcoal-900 mt-2';
+            statusEl.className = 'text-xs font-bold text-rose-800 bg-rose-100 p-2 rounded-xl border border-charcoal-900';
           }
         }
       });

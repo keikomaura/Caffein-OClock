@@ -92,7 +92,13 @@ window.App = {
       if (window.StudyAnalytics) window.StudyAnalytics.init();
       if (window.StudyTools) window.StudyTools.init();
     } else if (viewName === 'cafes') {
-      if (window.StudySpotFinder) window.StudySpotFinder.init();
+      if (window.StudySpotFinder) {
+        if (typeof window.StudySpotFinder.initOrRefresh === 'function') {
+          window.StudySpotFinder.initOrRefresh();
+        } else {
+          window.StudySpotFinder.init();
+        }
+      }
     } else if (viewName === 'settings') {
       this.renderSettingsView();
     }
@@ -494,10 +500,33 @@ window.App = {
   },
 
   // ==========================================
-  // SETTINGS VIEW
+  // SETTINGS & API KEY PERSISTENCE
   // ==========================================
-  renderSettingsView() {
-    const settings = window.DB.get('settings') || {};
+  loadSettingsIntoUI() {
+    let settings = (window.DB && window.DB.get('settings')) || {};
+    try {
+      const local = localStorage.getItem('caffeinoclock_settings');
+      if (local) {
+        const parsed = JSON.parse(local);
+        settings = { ...settings, ...parsed };
+      }
+    } catch (_) {}
+
+    // Auto-migrate legacy/deprecated models to gemini-3.8-flash
+    if (settings.geminiModel === 'gemini-1.5-flash' || settings.geminiModel === 'gemini-2.5-flash' || !settings.geminiModel) {
+      settings.geminiModel = 'gemini-3.8-flash';
+      if (window.DB) window.DB.set('settings', settings);
+      try {
+        localStorage.setItem('caffeinoclock_settings', JSON.stringify(settings));
+      } catch (_) {}
+    }
+
+    const directGemini = localStorage.getItem('gemini_api_key');
+    if (directGemini && !settings.geminiApiKey) settings.geminiApiKey = directGemini;
+
+    const directMaps = localStorage.getItem('google_maps_key');
+    if (directMaps && !settings.googleMapsApiKey) settings.googleMapsApiKey = directMaps;
+
     const halfLifeInput = document.getElementById('setting-half-life');
     const waterGoalInput = document.getElementById('setting-water-goal');
     const studyStartInput = document.getElementById('setting-study-start');
@@ -517,12 +546,18 @@ window.App = {
     if (mapsKeyInput) mapsKeyInput.value = settings.googleMapsApiKey || '';
     if (openaiKeyInput) openaiKeyInput.value = settings.openaiApiKey || '';
     if (providerSelect) providerSelect.value = settings.aiProvider || 'gemini';
-    if (geminiModelSelect) geminiModelSelect.value = settings.geminiModel || 'gemini-1.5-flash';
+    if (geminiModelSelect) geminiModelSelect.value = settings.geminiModel || 'gemini-3.8-flash';
     if (openaiModelSelect) openaiModelSelect.value = settings.openaiModel || 'gpt-4o-mini';
+
+    return settings;
+  },
+
+  renderSettingsView() {
+    this.loadSettingsIntoUI();
   },
 
   saveSettings() {
-    const settings = window.DB.get('settings') || {};
+    let settings = (window.DB && window.DB.get('settings')) || {};
     const halfLifeInput = document.getElementById('setting-half-life');
     const waterGoalInput = document.getElementById('setting-water-goal');
     const studyStartInput = document.getElementById('setting-study-start');
@@ -545,38 +580,66 @@ window.App = {
     if (geminiModelSelect) settings.geminiModel = geminiModelSelect.value;
     if (openaiModelSelect) settings.openaiModel = openaiModelSelect.value;
 
-    window.DB.set('settings', settings);
+    if (window.DB) {
+      window.DB.set('settings', settings);
+    }
+    try {
+      localStorage.setItem('caffeinoclock_settings', JSON.stringify(settings));
+      if (settings.geminiApiKey) localStorage.setItem('gemini_api_key', settings.geminiApiKey);
+      if (settings.googleMapsApiKey) localStorage.setItem('google_maps_key', settings.googleMapsApiKey);
+    } catch (_) {}
 
-    // Trigger re-initialization if applicable
-    if (window.LearningEngine) window.LearningEngine.renderConversation();
-    if (window.StudySpotFinder && settings.googleMapsApiKey) window.StudySpotFinder.init();
+    // Trigger re-initialization of dependent modules
+    if (window.LearningEngine && typeof window.LearningEngine.renderConversation === 'function') {
+      window.LearningEngine.renderConversation();
+    }
+    if (window.StudySpotFinder) {
+      if (typeof window.StudySpotFinder.initOrRefresh === 'function') {
+        window.StudySpotFinder.initOrRefresh();
+      } else if (typeof window.StudySpotFinder.init === 'function') {
+        window.StudySpotFinder.init();
+      }
+    }
 
     alert('✅ Settings and API keys saved successfully!');
   },
 
   async testGeminiConnection() {
-    const key = document.getElementById('setting-gemini-key') ? document.getElementById('setting-gemini-key').value.trim() : '';
-    const statusEl = document.getElementById('gemini-test-status');
+    const keyInput = document.getElementById('setting-gemini-key');
+    let key = keyInput ? keyInput.value.trim() : '';
     if (!key) {
-      if (statusEl) statusEl.innerHTML = '<span class="text-rose-600">Please enter a Gemini API Key first.</span>';
+      const settings = (window.DB && window.DB.get('settings')) || {};
+      key = settings.geminiApiKey || localStorage.getItem('gemini_api_key') || '';
+    }
+
+    const modelSelect = document.getElementById('setting-gemini-model');
+    const model = (modelSelect && modelSelect.value) ? modelSelect.value : 'gemini-3.8-flash';
+    const statusEl = document.getElementById('gemini-test-status');
+
+    if (!key) {
+      if (statusEl) statusEl.innerHTML = '<span class="text-rose-600 font-bold">❌ Please enter a Gemini API Key first.</span>';
       return;
     }
-    if (statusEl) statusEl.innerHTML = '<span class="text-amber-600 animate-pulse">Testing connection to Google Gemini API...</span>';
+
+    if (statusEl) {
+      statusEl.innerHTML = `<span class="text-amber-600 font-bold animate-pulse">⚡ Testing connection to Google Gemini API (${model})...</span>`;
+    }
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: 'Hello, respond with OK.' }] }] })
       });
+
       if (res.ok) {
-        if (statusEl) statusEl.innerHTML = '<span class="text-emerald-700 font-black">✅ Gemini API Connected Successfully!</span>';
+        if (statusEl) statusEl.innerHTML = `<span class="text-emerald-700 font-black">✓ Connected to ${model} successfully!</span>`;
       } else {
         const err = await res.text();
         let parsed;
         try { parsed = JSON.parse(err); } catch(_) {}
-        const msg = (parsed && parsed.error && parsed.error.message) || `Error ${res.status}`;
+        const msg = (parsed && parsed.error && parsed.error.message) || `HTTP ${res.status}`;
         if (statusEl) statusEl.innerHTML = `<span class="text-rose-600 font-bold">❌ Error: ${msg}</span>`;
       }
     } catch (e) {
@@ -695,6 +758,9 @@ window.App = {
     // Initialize modules
     if (window.SpotifyController) window.SpotifyController.init();
     this.initAmbientSoundUI();
+
+    // Preload settings into UI elements
+    this.loadSettingsIntoUI();
 
     // Default view
     this.switchView('dashboard');

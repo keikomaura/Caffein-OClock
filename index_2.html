@@ -1268,7 +1268,7 @@
 
       <!-- Interactive Google Map & Places Container -->
       <div id="cafe-map-wrapper">
-        <!-- Dynamically rendered by window.StudySpotFinder -->
+        <div id="cafe-leaflet-map" style="height: 380px; width: 100%; border-radius: 1.25rem; border: 2.5px solid #18181B;" class="overflow-hidden"></div>
       </div>
 
       <!-- Café Cards Grid -->
@@ -1368,8 +1368,8 @@
               <div>
                 <label class="block mb-1">Gemini Model</label>
                 <select id="setting-gemini-model" class="w-full bg-[#FAF8F5] border-2 border-charcoal-900 rounded-xl p-2 font-bold">
-                  <option value="gemini-1.5-flash" selected>Gemini 1.5 Flash (Fast)</option>
-                  <option value="gemini-1.5-pro">Gemini 1.5 Pro (Deep)</option>
+                  <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (Fast)</option>
+                  <option value="gemini-3.8-pro">Gemini 3.8 Pro (Deep)</option>
                 </select>
               </div>
             </div>

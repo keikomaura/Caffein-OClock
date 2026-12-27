@@ -29,7 +29,7 @@ cp .env.example .env
 |---|---|---|
 | `PORT` | Local server port | `3000` |
 | `GEMINI_API_KEY` | Official Google Gemini API Key | `AIzaSy...` |
-| `GEMINI_MODEL` | Gemini model variant | `gemini-1.5-flash` or `gemini-1.5-pro` |
+| `GEMINI_MODEL` | Gemini model variant | `gemini-3.8-flash` (recommended) or `gemini-3.8-pro` |
 | `GOOGLE_MAPS_API_KEY`| Google Maps & Places JavaScript API Key | `AIzaSy...` |
 | `OPENAI_API_KEY` | Optional alternative OpenAI API Key | `sk-...` |
 | `OPENAI_MODEL` | OpenAI model variant | `gpt-4o-mini` |
@@ -92,7 +92,7 @@ Enter your API keys in the **Settings** tab or directly inside the setup cards.
 | **Study Spots** | Real Google Places cafe queries | ✅ Functional via PlacesService |
 | **Study Spots** | Interactive pins & InfoWindows | ✅ Functional |
 | **Study Spots** | Directions navigation link | ✅ Functional (`https://www.google.com/maps/dir/...`) |
-| **Adaptive AI** | Google Gemini API integration | ✅ Functional (`gemini-1.5-flash` / `gemini-1.5-pro`) |
+| **Adaptive AI** | Google Gemini API integration | ✅ Functional (`gemini-3.8-flash` / `gemini-3.8-pro`) |
 | **Adaptive AI** | Multi-document upload (PDF/DOCX/TXT) | ✅ Functional with word/chunk counts |
 | **Adaptive AI** | Grounded RAG with citations | ✅ Functional (prioritizes notes, cites source chunks) |
 | **Adaptive AI** | Missing content explicit warning | ✅ Functional |

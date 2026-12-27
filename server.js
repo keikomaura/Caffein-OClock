@@ -70,7 +70,7 @@ async function handleGeminiChat(reqBody) {
     throw new Error('Google Gemini API Key is not configured. Add GEMINI_API_KEY to your .env file or enter it in Settings.');
   }
 
-  const model = reqBody.model || process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+  const model = reqBody.model || process.env.GEMINI_MODEL || 'gemini-3.8-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
   // Build system prompt based on mode, context chunks, and dashboard context
@@ -269,7 +269,7 @@ const server = http.createServer(async (req, res) => {
       hasOpenAI,
       googleMapsApiKey: hasGoogleMaps ? process.env.GOOGLE_MAPS_API_KEY : '',
       defaultProvider: process.env.AI_PROVIDER || 'gemini',
-      geminiModel: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
+      geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
       openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini'
     });
   }

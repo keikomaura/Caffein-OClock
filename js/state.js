@@ -33,7 +33,8 @@ const DEMO_DATA = {
     studyHoursEnd: '21:00',
     apiKey: '',
     apiEndpoint: '',
-    aiProvider: 'local', // 'local' | 'endpoint' | 'openai' | 'gemini'
+    aiProvider: 'gemini', // 'local' | 'endpoint' | 'openai' | 'gemini'
+    geminiModel: 'gemini-3.8-flash',
     dailyWaterGoal: 2500, // ml
     dailyStudyGoalHours: 3.5,
     weeklyStudyGoalHours: 20.0,
@@ -208,13 +209,17 @@ class DataStore {
       if (raw) {
         const parsed = JSON.parse(raw);
         // Deep merge with default schema to preserve new structures
-        return {
+        const merged = {
           ...DEMO_DATA,
           ...parsed,
           settings: { ...DEMO_DATA.settings, ...(parsed.settings || {}) },
           wellness: { ...DEMO_DATA.wellness, ...(parsed.wellness || {}) },
           stats: { ...DEMO_DATA.stats, ...(parsed.stats || {}) }
         };
+        if (merged.settings.geminiModel === 'gemini-1.5-flash' || merged.settings.geminiModel === 'gemini-2.5-flash' || !merged.settings.geminiModel) {
+          merged.settings.geminiModel = 'gemini-3.8-flash';
+        }
+        return merged;
       }
     } catch (e) {
       console.warn('Failed to parse state from localStorage:', e);
